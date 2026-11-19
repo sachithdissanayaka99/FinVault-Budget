@@ -2,1146 +2,1655 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#080b14">
-<title>WAVE//LAB — Wireless Environment Intelligence</title>
-
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Sleek, offline-first engagement & event intelligence app with budget tracking, catering planner, and data portability.">
+<title>WAVE//PLANNER — Engagement & Event Intelligence</title>
 <style>
 :root {
   color-scheme: dark;
-  --bg:#080b14;
-  --panel:#101625;
-  --panel2:#141d2e;
-  --border:#253149;
-  --text:#eaf1ff;
-  --muted:#8999b6;
-  --cyan:#43f5df;
-  --blue:#729bff;
-  --green:#61f6a6;
-  --red:#ff637e;
-  --yellow:#ffd36b;
-  --purple:#b99aff;
+  --bg: #080b14;
+  --panel: #101625;
+  --panel2: #141d2e;
+  --border: #253149;
+  --text: #eaf1ff;
+  --muted: #8999b6;
+  --cyan: #43f5df;
+  --blue: #729bff;
+  --green: #61f6a6;
+  --red: #ff637e;
+  --yellow: #ffd36b;
+  --purple: #b99aff;
+  --pink: #ff85c0;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-* {box-sizing:border-box}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
 body {
-  margin:0;
-  background:
-    radial-gradient(ellipse at 50% -20%,#19324d 0,transparent 55%),
-    var(--bg);
-  color:var(--text);
-  font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;
+  margin: 0;
+  background: radial-gradient(ellipse at 50% -10%, #19324d 0%, transparent 60%), var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  padding-bottom: calc(75px + var(--safe-bottom));
+  overflow-x: hidden;
 }
-button,input,select {font:inherit}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* Buttons & Controls */
+button, input, select, textarea { font: inherit; }
+
 button {
-  cursor:pointer;
-  color:var(--text);
-  background:#19243a;
-  border:1px solid #334562;
-  border-radius:9px;
-  padding:9px 12px;
-  transition:.15s;
+  cursor: pointer;
+  color: var(--text);
+  background: #19243a;
+  border: 1px solid #334562;
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-height: 44px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.15s ease-in-out;
 }
-button:hover {border-color:var(--cyan);filter:brightness(1.1)}
-button:disabled {opacity:.4;cursor:not-allowed}
+button:hover { border-color: var(--cyan); filter: brightness(1.1); }
+button:active { transform: scale(0.98); }
+button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
 button.primary {
-  color:#031613;
-  background:var(--cyan);
-  border-color:var(--cyan);
-  font-weight:750;
+  color: #031613;
+  background: var(--cyan);
+  border-color: var(--cyan);
+  font-weight: 750;
 }
-button.danger {border-color:#713449;color:#ff9bad}
-input,select {
-  width:100%;
-  color:var(--text);
-  background:#0a1120;
-  border:1px solid #30405a;
-  border-radius:8px;
-  padding:9px;
-  outline:none;
+button.primary:hover { background: #35ded0; border-color: #35ded0; }
+
+button.secondary {
+  background: rgba(114, 155, 255, 0.15);
+  border-color: rgba(114, 155, 255, 0.4);
+  color: var(--blue);
 }
-input:focus,select:focus {border-color:var(--cyan)}
-label {display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+
+button.danger {
+  background: rgba(255, 99, 126, 0.12);
+  border-color: rgba(255, 99, 126, 0.4);
+  color: var(--red);
+}
+
+button.icon-btn {
+  padding: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+input, select, textarea {
+  width: 100%;
+  color: var(--text);
+  background: #0a1120;
+  border: 1px solid #30405a;
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-height: 44px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; }
+
+/* Header & Typography */
 header {
-  padding:25px max(18px,calc((100% - 1280px)/2)) 20px;
-  border-bottom:1px solid #1e2b41;
+  padding: 20px max(18px, calc((100% - 1280px)/2)) 16px;
+  border-bottom: 1px solid #1e2b41;
+  background: rgba(8, 11, 20, 0.85);
+  backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 40;
 }
-.brandrow {display:flex;justify-content:space-between;gap:15px;align-items:center}
-.brand {font-size:12px;letter-spacing:3px;color:var(--cyan);font-weight:800}
-h1 {font-size:clamp(25px,4vw,39px);line-height:1.15;margin:8px 0}
-h2 {font-size:15px;margin:0 0 14px}
-h3 {font-size:13px;margin:0 0 10px}
-p {margin:7px 0}
-.muted {color:var(--muted)}
-.tiny {font-size:11px;color:var(--muted)}
+.brandrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.brand { font-size: 13px; letter-spacing: 3px; color: var(--cyan); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+h1 { font-size: clamp(22px, 4vw, 34px); line-height: 1.15; margin: 4px 0 2px; font-weight: 800; letter-spacing: -0.5px; }
+h2 { font-size: 16px; margin: 0 0 14px; font-weight: 700; color: var(--text); display: flex; align-items: center; justify-content: space-between; }
+h3 { font-size: 14px; margin: 0 0 8px; }
+
+.muted { color: var(--muted); }
+.tiny { font-size: 11px; color: var(--muted); }
+.eyebrow { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+
 .statuspill {
-  display:inline-flex;align-items:center;gap:7px;
-  border:1px solid var(--border);border-radius:20px;
-  padding:5px 10px;font-size:11px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: 20px;
+  padding: 4px 10px; font-size: 11px; background: rgba(16, 22, 37, 0.6);
 }
-.dot {width:7px;height:7px;border-radius:50%;background:var(--green)}
-.dot.off {background:var(--red)}
-.container {max-width:1280px;margin:auto;padding:20px 16px 45px}
-.toolbar {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:17px}
-.toolbar .spacer {flex:1}
-.grid {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+.dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+
+/* App Layout Container */
+.container { max-width: 1280px; margin: auto; padding: 18px 16px 40px; }
+
+/* Grid Layout */
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
 .card {
-  grid-column:span 4;
-  min-width:0;padding:17px;
-  background:linear-gradient(145deg,#141e30,#0d1321);
-  border:1px solid var(--border);
-  border-radius:15px;
-  box-shadow:0 12px 30px #00000010;
+  grid-column: span 4;
+  min-width: 0; padding: 18px;
+  background: linear-gradient(145deg, #141e30, #0d1321);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+  position: relative;
 }
-.span3 {grid-column:span 3}
-.span4 {grid-column:span 4}
-.span5 {grid-column:span 5}
-.span6 {grid-column:span 6}
-.span7 {grid-column:span 7}
-.span8 {grid-column:span 8}
-.span12 {grid-column:span 12}
-.eyebrow {font-size:10px;letter-spacing:1.7px;color:var(--muted);text-transform:uppercase}
-.value {font-size:clamp(25px,3vw,35px);font-weight:780;letter-spacing:-1px;margin:5px 0}
-.unit {font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}
-.row {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.span3 { grid-column: span 3; }
+.span4 { grid-column: span 4; }
+.span5 { grid-column: span 5; }
+.span6 { grid-column: span 6; }
+.span7 { grid-column: span 7; }
+.span8 { grid-column: span 8; }
+.span12 { grid-column: span 12; }
+
+/* Dynamic Colors */
+.cyan { color: var(--cyan); }
+.green { color: var(--green); }
+.yellow { color: var(--yellow); }
+.red { color: var(--red); }
+.blue { color: var(--blue); }
+.purple { color: var(--purple); }
+
+/* Value Cards */
+.value { font-size: clamp(24px, 3.2vw, 32px); font-weight: 800; letter-spacing: -0.5px; margin: 4px 0; }
+.unit { font-size: 12px; color: var(--muted); font-weight: 500; }
+
 .statrow {
-  display:flex;justify-content:space-between;gap:10px;
-  padding:9px 0;border-bottom:1px solid #202c40;font-size:12px;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid #1f2c42; font-size: 12px;
 }
-.statrow:last-child {border-bottom:0}
-.statrow strong {text-align:right;overflow-wrap:anywhere}
-.cyan {color:var(--cyan)}
-.green {color:var(--green)}
-.yellow {color:var(--yellow)}
-.red {color:var(--red)}
-.purple {color:var(--purple)}
-.chart {display:block;width:100%;height:200px;margin-top:9px}
-.chart.short {height:120px}
-.meter {
-  height:7px;background:#253149;border-radius:20px;overflow:hidden;margin:8px 0 13px
+.statrow:last-child { border-bottom: 0; }
+.statrow strong { text-align: right; word-break: break-all; }
+
+/* Progress Meter */
+.meter { height: 8px; background: #253149; border-radius: 20px; overflow: hidden; margin: 8px 0 12px; position: relative; }
+.meter span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--cyan)); transition: width 0.4s ease-out; }
+.meter.danger span { background: linear-gradient(90deg, var(--yellow), var(--red)); }
+.meter.success span { background: linear-gradient(90deg, var(--cyan), var(--green)); }
+
+/* Dynamic Navigation Tabs */
+.tab-bar {
+  display: flex;
+  background: rgba(16, 22, 37, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 18px;
+  gap: 4px;
+  overflow-x: auto;
 }
-.meter span {
-  display:block;height:100%;width:0%;
-  background:linear-gradient(90deg,var(--blue),var(--cyan));
-  transition:width .3s
+.tab-btn {
+  flex: 1;
+  min-width: 120px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 10px;
+  justify-content: center;
+  white-space: nowrap;
 }
-.metricgrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mini {
-  background:#0a1120;border:1px solid #202c40;
-  padding:11px;border-radius:10px;min-width:0
+.tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
+.tab-btn.active {
+  background: #1d2a42;
+  color: var(--cyan);
+  border: 1px solid rgba(67, 245, 223, 0.3);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
-.mini .value {font-size:22px}
-.actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
-.formgrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.notice {
-  padding:11px 12px;background:#102331;border:1px solid #204154;
-  border-left:3px solid var(--cyan);border-radius:8px;
-  color:#c7d9ed;font-size:12px;line-height:1.7
+
+/* Sticky iOS Mobile Bottom Tab Bar */
+@media (max-width: 640px) {
+  .tab-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    margin: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--border);
+    border-left: none; border-right: none; border-bottom: none;
+    z-index: 50;
+    padding: 6px 8px calc(6px + var(--safe-bottom));
+    background: rgba(10, 16, 29, 0.94);
+    backdrop-filter: blur(16px);
+  }
+  .tab-btn {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 4px;
+    font-size: 10px;
+    min-width: 0;
+    min-height: 48px;
+  }
+  .tab-btn svg { width: 18px; height: 18px; }
 }
-.warning {
-  border-color:#574b30;border-left-color:var(--yellow);
-  background:#211d13
+
+/* Modals & Dialogs */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(3, 7, 14, 0.82);
+  backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s ease;
 }
-.log {
-  background:#080e19;border:1px solid #202c40;border-radius:9px;
-  padding:10px;max-height:245px;overflow:auto;
-  font:11px/1.8 ui-monospace,SFMono-Regular,monospace
+.modal-overlay.open { opacity: 1; pointer-events: auto; }
+.modal-card {
+  background: linear-gradient(155deg, #141e30, #0a1120);
+  border: 1px solid #334562;
+  border-radius: 20px;
+  width: 100%; max-width: 540px;
+  max-height: 90vh; overflow-y: auto;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  transform: translateY(12px);
+  transition: transform 0.25s ease;
 }
-.logline {padding:3px 0;border-bottom:1px solid #192438;overflow-wrap:anywhere}
+.modal-overlay.open .modal-card { transform: translateY(0); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+/* Event Banner */
+.banner {
+  background: linear-gradient(135deg, rgba(67, 245, 223, 0.1), rgba(114, 155, 255, 0.05)), #101726;
+  border: 1px solid rgba(67, 245, 223, 0.25);
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+}
+.countdown-grid { display: flex; gap: 10px; text-align: center; }
+.countdown-box {
+  background: #080d1a; border: 1px solid #23324b;
+  border-radius: 10px; padding: 6px 12px; min-width: 58px;
+}
+.countdown-box .num { font-size: 20px; font-weight: 800; color: var(--cyan); }
+.countdown-box .lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+/* Item Lists & Cards */
+.item-card {
+  background: #0a1120;
+  border: 1px solid #202c40;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  transition: border-color 0.2s, transform 0.15s;
+}
+.item-card:hover { border-color: #314463; }
+.item-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+
 .badge {
-  display:inline-block;padding:3px 7px;border-radius:6px;
-  background:#1c2940;color:var(--cyan);font-size:10px
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 6px;
+  background: #1c2940; color: var(--cyan);
+  font-size: 11px; font-weight: 600;
 }
-.tablewrap {overflow:auto}
-table {border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
-th,td {padding:10px;text-align:left;border-bottom:1px solid #243047}
-th {color:var(--muted);font-weight:600}
-.empty {color:var(--muted);padding:20px;text-align:center}
-footer {text-align:center;padding:20px;color:var(--muted);font-size:11px}
-@media(max-width:850px) {
-  .card,.span3,.span4,.span5,.span6,.span7,.span8 {grid-column:span 6}
-  .span12 {grid-column:span 12}
-  .formgrid {grid-template-columns:1fr 1fr}
+.badge.paid { background: rgba(97, 246, 166, 0.15); color: var(--green); border: 1px solid rgba(97, 246, 166, 0.3); }
+.badge.partial { background: rgba(255, 211, 107, 0.15); color: var(--yellow); border: 1px solid rgba(255, 211, 107, 0.3); }
+.badge.unpaid { background: rgba(255, 99, 126, 0.15); color: var(--red); border: 1px solid rgba(255, 99, 126, 0.3); }
+
+/* Quick Action Row */
+.action-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+/* Toast Notification */
+.toast-container {
+  position: fixed; top: 20px; right: 20px; z-index: 200;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
-@media(max-width:560px) {
-  .card,.span3,.span4,.span5,.span6,.span7,.span8,.span12 {grid-column:span 12}
-  .formgrid {grid-template-columns:1fr}
-  header {padding-top:18px}
-  .chart {height:175px}
+.toast {
+  background: #142136; border: 1px solid var(--cyan);
+  color: var(--text); padding: 12px 18px; border-radius: 10px;
+  font-size: 13px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  pointer-events: auto; animation: toastIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+@keyframes toastIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* Responsive adjustments */
+@media (max-width: 900px) {
+  .card, .span3, .span4, .span5, .span6, .span7, .span8 { grid-column: span 6; }
+  .span12 { grid-column: span 12; }
+}
+@media (max-width: 600px) {
+  .card, .span3, .span4, .span5, .span6, .span7, .span8, .span12 { grid-column: span 12; }
+  header { padding-top: 14px; }
+  .banner { flex-direction: column; align-items: flex-start; }
+  .countdown-grid { width: 100%; justify-content: space-between; }
+  .countdown-box { flex: 1; }
 }
 </style>
 </head>
-
 <body>
 
 <header>
   <div class="brandrow">
-    <div class="brand">WAVE//LAB <span class="muted">v2.0</span></div>
-    <span class="statuspill"><span class="dot" id="statusDot"></span><span id="statusText">INITIALIZING</span></span>
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      WAVE//PLANNER <span class="muted">v2.0</span>
+    </div>
+    <span class="statuspill">
+      <span class="dot" id="storageDot"></span>
+      <span id="storageStatus">OFFLINE SYNC ACTIVE</span>
+    </span>
   </div>
-  <h1>Wireless Environment Intelligence</h1>
-  <p class="muted">Experimental network telemetry · Time-series analysis · Anomaly detection</p>
+  <h1 id="headerTitle">Engagement & Event Intelligence</h1>
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:6px;">
+    <p class="muted" style="margin:0;">Precision telemetry for payments, menu selection, guest counts & timeline</p>
+    <div style="display:flex; gap:8px;">
+      <button class="secondary" style="padding:6px 10px; min-height:36px; font-size:12px;" onclick="exportJSON()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        Export
+      </button>
+      <button class="secondary" style="padding:6px 10px; min-height:36px; font-size:12px;" onclick="$('importFile').click()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        Import
+      </button>
+      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="handleImportFile(event)">
+    </div>
+  </div>
 </header>
 
 <main class="container">
 
-  <div class="toolbar">
-    <button class="primary" id="startBtn">▶ Start Monitoring</button>
-    <button id="sampleBtn">Take Sample</button>
-    <button id="markBtn">＋ Mark Event</button>
-    <button id="exportBtn">Export CSV</button>
-    <button id="jsonBtn">Export JSON</button>
-    <span class="spacer"></span>
-    <button id="settingsBtn">⚙ Settings</button>
+  <!-- Event Header Banner -->
+  <div class="banner">
+    <div>
+      <div class="eyebrow" id="eventSubtitle">OFFICIAL CELEBRATION</div>
+      <h2 style="font-size: 22px; margin: 4px 0;" id="eventCouple">Alex & Jordan's Engagement</h2>
+      <div class="tiny" id="eventVenue">📍 Grand Bay Palace & Gardens · Nov 20, 2026</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+      <div class="countdown-grid">
+        <div class="countdown-box"><div class="num" id="cdDays">00</div><div class="lbl">Days</div></div>
+        <div class="countdown-box"><div class="num" id="cdHours">00</div><div class="lbl">Hrs</div></div>
+        <div class="countdown-box"><div class="num" id="cdMins">00</div><div class="lbl">Min</div></div>
+      </div>
+      <button onclick="openModal('editEventModal')" style="padding:8px 12px; font-size:12px;">⚙ Edit Info</button>
+    </div>
   </div>
 
-  <div class="grid">
+  <!-- Primary Navigation Tabs -->
+  <nav class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('tab-overview', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Executive Overview
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-budget', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      Budget & Payments
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-catering', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      Meal & Menu Selection
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-guests', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Guests & Timeline
+    </button>
+  </nav>
 
-    <section class="card span3">
-      <div class="eyebrow">Browser Connectivity</div>
-      <div class="value" id="onlineValue">UNKNOWN</div>
-      <div class="muted">Browser online status</div>
-      <div class="meter"><span id="onlineMeter"></span></div>
-      <div class="statrow"><span>Page visibility</span><strong id="visibility">Visible</strong></div>
-      <div class="statrow"><span>Connection API</span><strong id="apiSupport">Checking</strong></div>
-      <div class="statrow"><span>Effective type</span><strong id="effectiveType">Unknown</strong></div>
-    </section>
+  <!-- TAB 1: EXECUTIVE OVERVIEW -->
+  <div id="tab-overview" class="tab-content">
+    <div class="grid">
+      <!-- KPI 1 -->
+      <section class="card span3">
+        <div class="eyebrow">Target Budget</div>
+        <div class="value cyan" id="kpiTargetBudget">$0</div>
+        <div class="muted">Total allocated cap</div>
+        <div class="statrow"><span>Committed Est.</span><strong id="kpiCommittedEst">$0</strong></div>
+        <div class="statrow"><span>Surplus / Deficit</span><strong id="kpiVariance" class="green">$0</strong></div>
+      </section>
 
-    <section class="card span3">
-      <div class="eyebrow">Request Latency</div>
-      <div class="value" id="latencyValue">— <span class="unit">ms</span></div>
-      <div class="muted">HTTPS endpoint response time</div>
-      <div class="meter"><span id="latencyMeter"></span></div>
-      <div class="statrow"><span>Last result</span><strong id="lastResult">No sample</strong></div>
-      <div class="statrow"><span>Successful requests</span><strong id="successValue">0</strong></div>
-      <div class="statrow"><span>Failed requests</span><strong id="failureValue">0</strong></div>
-    </section>
+      <!-- KPI 2 -->
+      <section class="card span3">
+        <div class="eyebrow">Amount Paid</div>
+        <div class="value green" id="kpiPaid">$0</div>
+        <div class="meter success"><span id="meterPaidProgress"></span></div>
+        <div class="statrow"><span>Remaining to Pay</span><strong id="kpiRemaining">$0</strong></div>
+        <div class="statrow"><span>Payment Progress</span><strong id="kpiPaidPercent">0%</strong></div>
+      </section>
 
-    <section class="card span3">
-      <div class="eyebrow">Network Jitter</div>
-      <div class="value" id="jitterValue">— <span class="unit">ms</span></div>
-      <div class="muted">Mean absolute change between consecutive response times</div>
-      <div class="statrow"><span>Mean latency</span><strong id="meanValue">—</strong></div>
-      <div class="statrow"><span>Median latency</span><strong id="medianValue">—</strong></div>
-      <div class="statrow"><span>95th percentile</span><strong id="p95Value">—</strong></div>
-    </section>
+      <!-- KPI 3 -->
+      <section class="card span3">
+        <div class="eyebrow">Checklist Completion</div>
+        <div class="value blue" id="kpiChecklistProgress">0%</div>
+        <div class="meter"><span id="meterChecklist"></span></div>
+        <div class="statrow"><span>Fully Paid Items</span><strong id="kpiPaidItemsCount">0 / 0</strong></div>
+        <div class="statrow"><span>Partial Items</span><strong id="kpiPartialCount">0</strong></div>
+      </section>
 
-    <section class="card span3">
-      <div class="eyebrow">Anomaly Detector</div>
-      <div class="value cyan" id="anomalyValue">READY</div>
-      <div class="muted" id="anomalyDescription">Waiting for baseline samples</div>
-      <div class="meter"><span id="anomalyMeter"></span></div>
-      <div class="statrow"><span>Recent anomalies</span><strong id="anomalyCount">0</strong></div>
-      <div class="statrow"><span>Baseline median</span><strong id="baselineValue">—</strong></div>
-      <div class="tiny">Detects unusual latency, not physical movement.</div>
-    </section>
+      <!-- KPI 4 -->
+      <section class="card span3">
+        <div class="eyebrow">Catering & Guest Summary</div>
+        <div class="value yellow" id="kpiCateringTotal">$0</div>
+        <div class="muted">Total food & beverage budget</div>
+        <div class="statrow"><span>Expected Guests</span><strong id="kpiGuestCount">0</strong></div>
+        <div class="statrow"><span>Average Cost / Plate</span><strong id="kpiAvgCostPerGuest">$0</strong></div>
+      </section>
 
-    <section class="card span8">
-      <div class="row">
-        <h2>Response-Time Telemetry</h2>
-        <span class="badge" id="chartCount">0 samples</span>
-      </div>
-      <canvas class="chart" id="latencyChart"></canvas>
-      <div class="row tiny"><span>Older samples ←</span><span>Milliseconds</span><span>→ Newer samples</span></div>
-    </section>
-
-    <section class="card span4">
-      <h2>Network Characteristics</h2>
-      <div class="metricgrid">
-        <div class="mini">
-          <div class="eyebrow">Downlink Estimate</div>
-          <div class="value" id="downlinkValue">—</div>
-          <div class="tiny">Mbps · if exposed</div>
+      <!-- Chart 1: Payment Telemetry -->
+      <section class="card span7">
+        <h2>Visual Payment Allocation</h2>
+        <div style="position:relative; height:220px; width:100%;">
+          <canvas id="chartPaymentDonut" style="width:100%; height:100%;"></canvas>
         </div>
-        <div class="mini">
-          <div class="eyebrow">RTT Estimate</div>
-          <div class="value" id="rttValue">—</div>
-          <div class="tiny">ms · if exposed</div>
-        </div>
-        <div class="mini">
-          <div class="eyebrow">Data Saver</div>
-          <div class="value" id="saveValue" style="font-size:18px">Unknown</div>
-        </div>
-        <div class="mini">
-          <div class="eyebrow">Samples</div>
-          <div class="value" id="sampleCount">0</div>
-        </div>
-      </div>
-      <div class="notice warning" style="margin-top:13px">
-        These browser metrics are not Wi-Fi RSSI, radio power, tower distance, or CSI.
-      </div>
-    </section>
+      </section>
 
-    <section class="card span6">
-      <h2>Response Variation</h2>
-      <canvas class="chart short" id="variationChart"></canvas>
-      <p class="tiny">Differences between adjacent successful measurements. Spikes may result from congestion or server response variation.</p>
-    </section>
-
-    <section class="card span6">
-      <h2>Experiment Timeline</h2>
-      <canvas class="chart short" id="timelineChart"></canvas>
-      <p class="tiny">Green points indicate normal measurements; red points indicate latency anomalies. Event markers are shown separately.</p>
-    </section>
-
-    <section class="card span12" id="settingsPanel" hidden>
-      <h2>⚙ Monitoring Configuration</h2>
-      <div class="formgrid">
-        <div>
-          <label for="intervalInput">Sampling interval</label>
-          <select id="intervalInput">
-            <option value="2000">2 seconds</option>
-            <option value="3000" selected>3 seconds</option>
-            <option value="5000">5 seconds</option>
-            <option value="10000">10 seconds</option>
-            <option value="30000">30 seconds</option>
-          </select>
+      <!-- Chart 2: Category Breakdown -->
+      <section class="card span5">
+        <h2>Category Spend Breakdown</h2>
+        <div style="position:relative; height:220px; width:100%;">
+          <canvas id="chartCategory" style="width:100%; height:100%;"></canvas>
         </div>
-        <div>
-          <label for="maxInput">Maximum stored samples</label>
-          <select id="maxInput">
-            <option value="100">100</option>
-            <option value="300" selected>300</option>
-            <option value="1000">1000</option>
-            <option value="3000">3000</option>
-          </select>
-        </div>
-        <div>
-          <label for="thresholdInput">Anomaly threshold</label>
-          <select id="thresholdInput">
-            <option value="2">2 × robust deviation</option>
-            <option value="3" selected>3 × robust deviation</option>
-            <option value="4">4 × robust deviation</option>
-            <option value="5">5 × robust deviation</option>
-          </select>
-        </div>
-      </div>
-      <div class="actions">
-        <button class="primary" id="applySettings">Apply Settings</button>
-      </div>
-      <p class="tiny">Frequent tests generate more network requests. Background tabs may be throttled by your browser.</p>
-    </section>
+      </section>
 
-    <section class="card span7">
-      <h2>Controlled Environment Experiment</h2>
-      <p class="muted">Test whether changing your environment coincides with changes in network latency.</p>
-
-      <div class="formgrid">
-        <div>
-          <label for="experimentName">Experiment name</label>
-          <input id="experimentName" value="Room movement test" maxlength="80">
-        </div>
-        <div>
-          <label for="condition">Current condition</label>
-          <select id="condition">
-            <option>Room empty</option>
-            <option>Person walking</option>
-            <option>Door opened</option>
-            <option>Fan running</option>
-            <option>Different position</option>
-            <option>Control condition</option>
-            <option>Other</option>
-          </select>
-        </div>
-        <div>
-          <label for="experimentNotes">Notes</label>
-          <input id="experimentNotes" placeholder="Optional notes" maxlength="150">
-        </div>
-      </div>
-
-      <div class="actions">
-        <button class="primary" id="beginExperiment">Begin Experiment</button>
-        <button id="recordCondition">Record Condition</button>
-        <button id="endExperiment" disabled>Finish Experiment</button>
-      </div>
-
-      <div class="metricgrid" style="margin-top:15px">
-        <div class="mini">
-          <div class="eyebrow">Experiment Status</div>
-          <div class="value" id="experimentStatus" style="font-size:20px">Idle</div>
-        </div>
-        <div class="mini">
-          <div class="eyebrow">Experiment Duration</div>
-          <div class="value" id="experimentDuration" style="font-size:20px">00:00</div>
-        </div>
-      </div>
-
-      <div class="notice" style="margin-top:13px">
-        For a useful experiment, collect a control period first, repeat each condition several times, and keep the phone in the same location. A latency change alone does not demonstrate radio-reflection sensing.
-      </div>
-    </section>
-
-    <section class="card span5">
-      <h2>Statistics & Reliability</h2>
-      <div class="statrow"><span>Successful sample rate</span><strong id="successRate">—</strong></div>
-      <div class="statrow"><span>Minimum latency</span><strong id="minValue">—</strong></div>
-      <div class="statrow"><span>Maximum latency</span><strong id="maxValue">—</strong></div>
-      <div class="statrow"><span>Standard deviation</span><strong id="stdValue">—</strong></div>
-      <div class="statrow"><span>Median absolute deviation</span><strong id="madValue">—</strong></div>
-      <div class="statrow"><span>Session duration</span><strong id="sessionDuration">00:00</strong></div>
-      <div class="actions">
-        <button id="resetStats" class="danger">Reset Session</button>
-      </div>
-    </section>
-
-    <section class="card span12">
-      <div class="row">
-        <h2>Measurement History</h2>
-        <span class="badge">LOCAL SESSION</span>
-      </div>
-      <div class="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Latency</th>
-              <th>Jitter</th>
-              <th>Status</th>
-              <th>Condition</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody id="historyTable">
-            <tr><td colspan="6" class="empty">No measurements yet. Start monitoring.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card span12">
-      <div class="row">
-        <h2>System Event Log</h2>
-        <button id="clearLog">Clear Log</button>
-      </div>
-      <div class="log" id="eventLog" aria-live="polite"></div>
-    </section>
-
-    <section class="card span12">
-      <h2>Research Boundaries</h2>
-      <div class="grid">
-        <div class="card span4">
-          <h3 class="green">Available in this app</h3>
-          <p class="tiny">HTTPS request timings, browser connectivity, exposed network estimates, local experiment records, charts, statistical summaries, and CSV/JSON exports.</p>
-        </div>
-        <div class="card span4">
-          <h3 class="yellow">Requires additional hardware or software</h3>
-          <p class="tiny">Actual Wi-Fi signal strength, CSI, raw radio samples, frequency spectra, and detailed channel measurements require appropriate device or operating-system access.</p>
-        </div>
-        <div class="card span4">
-          <h3 class="red">Not inferred by this app</h3>
-          <p class="tiny">The presence of a person, their location, movements through walls, private communications, or the physical cause of a network anomaly.</p>
-        </div>
-      </div>
-    </section>
-
+      <!-- Pending Payments Quick Action Widget -->
+      <section class="card span12">
+        <h2>
+          <span>🚨 Actionable Pending Payments & Next Tasks</span>
+          <span class="badge" id="badgePendingCount">0 Pending</span>
+        </h2>
+        <div id="overviewPendingList" class="grid" style="margin-top:12px;"></div>
+      </section>
+    </div>
   </div>
+
+  <!-- TAB 2: BUDGET & PAYMENT CHECKLIST -->
+  <div id="tab-budget" class="tab-content" style="display:none;">
+    <div class="grid">
+      <section class="card span12">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px;">
+          <div>
+            <div class="eyebrow">Overall Financial Target</div>
+            <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
+              <h2 style="font-size:28px; margin:0;" id="budgetCurrentTarget">$25,000</h2>
+              <button class="secondary" style="padding:4px 10px; min-height:32px; font-size:12px;" onclick="promptSetTargetBudget()">Edit Target</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <input type="text" id="budgetSearch" placeholder="Search line items..." oninput="renderBudgetTab()" style="width:180px;">
+            <select id="budgetFilterStatus" onchange="renderBudgetTab()" style="width:140px;">
+              <option value="ALL">All Statuses</option>
+              <option value="UNPAID">Unpaid Only</option>
+              <option value="PARTIAL">Partial Only</option>
+              <option value="PAID">Paid Only</option>
+            </select>
+            <button class="primary" onclick="openModal('addBudgetItemModal')">＋ Add Item</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card span12">
+        <div class="statrow" style="padding-bottom:12px; margin-bottom:14px;">
+          <span>Showing <strong id="budgetListCount" class="cyan">0</strong> items</span>
+          <span>Total Committed: <strong id="budgetTotalEst" class="yellow">$0</strong> | Paid: <strong id="budgetTotalPaid" class="green">$0</strong></span>
+        </div>
+        <div id="budgetItemList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 3: MEAL SELECTION & CATERING PLANNER -->
+  <div id="tab-catering" class="tab-content" style="display:none;">
+    <div class="grid">
+      <!-- Catering Header Metric Card -->
+      <section class="card span12">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px;">
+          <div>
+            <div class="eyebrow">Catering & Menu Intelligence</div>
+            <div class="value yellow" id="mealGrandTotal">$0</div>
+            <div class="tiny" id="mealSubDetails">0 Dish packages across 0 total guests</div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <button class="secondary" onclick="syncMealToBudgetChecklist()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+              Sync Total to Budget Tab
+            </button>
+            <button class="primary" onclick="openModal('addMealModal')">＋ Add Dish / Package</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card span12">
+        <h2>Menu Options & Course Selections</h2>
+        <div id="mealList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 4: GUESTS & TIMELINE (SOLUTION ARCHITECT VALUE-ADD) -->
+  <div id="tab-guests" class="tab-content" style="display:none;">
+    <div class="grid">
+      <!-- Guest List Section -->
+      <section class="card span7">
+        <div class="row" style="margin-bottom:12px;">
+          <h2>Guest RSVP Tracker</h2>
+          <button class="primary" style="padding:6px 12px; font-size:12px;" onclick="openModal('addGuestModal')">＋ Add Guest</button>
+        </div>
+        <div class="statrow">
+          <span>Total Attending: <strong id="guestAttendingCount" class="green">0</strong></span>
+          <span>Pending: <strong id="guestPendingCount" class="yellow">0</strong></span>
+          <span>Declined: <strong id="guestDeclinedCount" class="red">0</strong></span>
+        </div>
+        <div id="guestList" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- Day-of Timeline Section -->
+      <section class="card span5">
+        <div class="row" style="margin-bottom:12px;">
+          <h2>Day-of Run of Show</h2>
+          <button class="secondary" style="padding:6px 12px; font-size:12px;" onclick="openModal('addTimelineModal')">＋ Event</button>
+        </div>
+        <div class="tiny" style="margin-bottom:10px;">Chronological timeline for ceremony, toasts & dinner</div>
+        <div id="timelineList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- DATA & UTILITY ACTIONS FOOTER CARD -->
+  <div class="grid" style="margin-top:20px;">
+    <section class="card span12" style="background:#0a101d;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+        <div>
+          <div class="eyebrow">Data Management & Backup</div>
+          <div class="tiny">All data is stored directly in your iPhone Safari local storage. Export to transfer to another device.</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button onclick="loadDemoData()" class="secondary" style="font-size:12px;">Load Sample Demo Data</button>
+          <button onclick="confirmResetData()" class="danger" style="font-size:12px;">Reset All Data</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
 </main>
 
-<footer>WAVE//LAB · Experimental network telemetry · Browser-only · No backend</footer>
+<!-- MODALS -->
+
+<!-- Edit Event Info Modal -->
+<div class="modal-overlay" id="editEventModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>⚙ Edit Event Details</h2>
+      <button class="icon-btn" onclick="closeModal('editEventModal')">✕</button>
+    </div>
+    <div style="display:grid; gap:12px;">
+      <div>
+        <label>Couple / Event Title</label>
+        <input type="text" id="inputEventCouple">
+      </div>
+      <div>
+        <label>Subtitle / Tagline</label>
+        <input type="text" id="inputEventSubtitle">
+      </div>
+      <div>
+        <label>Event Date & Time</label>
+        <input type="datetime-local" id="inputEventDate">
+      </div>
+      <div>
+        <label>Venue Location</label>
+        <input type="text" id="inputEventVenue">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button onclick="closeModal('editEventModal')">Cancel</button>
+        <button class="primary" onclick="saveEventDetails()">Save Details</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Budget Item Modal -->
+<div class="modal-overlay" id="addBudgetItemModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="budgetItemModalTitle">Add Budget Line Item</h2>
+      <button class="icon-btn" onclick="closeModal('addBudgetItemModal')">✕</button>
+    </div>
+    <input type="hidden" id="budgetItemEditId">
+    <div style="display:grid; gap:12px;">
+      <div>
+        <label>Item Name / Title</label>
+        <input type="text" id="inputBudgetTitle" placeholder="e.g., Venue Deposit, Hotel Suite">
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label>Category</label>
+          <select id="inputBudgetCategory">
+            <option value="Venue & Hotel">Venue & Hotel</option>
+            <option value="Catering & Bar">Catering & Bar</option>
+            <option value="Photography & Video">Photography & Video</option>
+            <option value="Attire & Rings">Attire & Rings</option>
+            <option value="Decor & Flowers">Decor & Flowers</option>
+            <option value="Music & Entertainment">Music & Entertainment</option>
+            <option value="Invitations & Favors">Invitations & Favors</option>
+            <option value="Misc / Emergency">Misc / Emergency</option>
+          </select>
+        </div>
+        <div>
+          <label>Due Date</label>
+          <input type="date" id="inputBudgetDueDate">
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label>Total Estimated Cost ($)</label>
+          <input type="number" id="inputBudgetEstCost" placeholder="3000" step="0.01">
+        </div>
+        <div>
+          <label>Amount Paid So Far ($)</label>
+          <input type="number" id="inputBudgetAmountPaid" placeholder="1500" step="0.01">
+        </div>
+      </div>
+      <div>
+        <label>Notes / Vendor Contact Details</label>
+        <textarea id="inputBudgetNotes" rows="2" placeholder="50% deposit paid upon booking..."></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button onclick="closeModal('addBudgetItemModal')">Cancel</button>
+        <button class="primary" onclick="saveBudgetItem()">Save Line Item</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Meal Item Modal -->
+<div class="modal-overlay" id="addMealModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="mealModalTitle">Add Menu Package / Dish</h2>
+      <button class="icon-btn" onclick="closeModal('addMealModal')">✕</button>
+    </div>
+    <input type="hidden" id="mealEditId">
+    <div style="display:grid; gap:12px;">
+      <div>
+        <label>Dish / Menu Package Name</label>
+        <input type="text" id="inputMealName" placeholder="e.g. Grilled Salmon & Ribeye Buffet">
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label>Course Category</label>
+          <select id="inputMealCourse">
+            <option value="Welcome Drinks">Welcome Drinks</option>
+            <option value="Appetizers / Canapés">Appetizers / Canapés</option>
+            <option value="Main Course">Main Course</option>
+            <option value="Desserts & Cake">Desserts & Cake</option>
+            <option value="Beverages & Bar">Beverages & Bar</option>
+            <option value="Late Night Snack">Late Night Snack</option>
+          </select>
+        </div>
+        <div>
+          <label>Tasting Status</label>
+          <select id="inputMealStatus">
+            <option value="Proposed">Proposed</option>
+            <option value="Tasted">Tasted</option>
+            <option value="Approved">Approved</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label>Price per Plate / Unit ($)</label>
+          <input type="number" id="inputMealPrice" placeholder="45" step="0.01">
+        </div>
+        <div>
+          <label>Guest Count / Units</label>
+          <input type="number" id="inputMealCount" placeholder="80">
+        </div>
+      </div>
+      <div>
+        <label>Dietary Labels</label>
+        <input type="text" id="inputMealDietary" placeholder="e.g. Vegetarian, Gluten-Free options available">
+      </div>
+      <div>
+        <label>Notes</label>
+        <textarea id="inputMealNotes" rows="2" placeholder="Caterer agreement includes staff service..."></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button onclick="closeModal('addMealModal')">Cancel</button>
+        <button class="primary" onclick="saveMealItem()">Save Menu Item</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Guest Modal -->
+<div class="modal-overlay" id="addGuestModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>Add Guest RSVP</h2>
+      <button class="icon-btn" onclick="closeModal('addGuestModal')">✕</button>
+    </div>
+    <div style="display:grid; gap:12px;">
+      <div>
+        <label>Guest Full Name</label>
+        <input type="text" id="inputGuestName" placeholder="e.g., Sarah Jenkins">
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label>Affiliation Side</label>
+          <select id="inputGuestSide">
+            <option value="Bride Side">Bride Side</option>
+            <option value="Groom Side">Groom Side</option>
+            <option value="Mutual Friends">Mutual Friends</option>
+            <option value="VIP / Family">VIP / Family</option>
+          </select>
+        </div>
+        <div>
+          <label>RSVP Status</label>
+          <select id="inputGuestRSVP">
+            <option value="Attending">Attending</option>
+            <option value="Pending">Pending</option>
+            <option value="Declined">Declined</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label>Plus-Ones Count</label>
+          <input type="number" id="inputGuestPlusOne" value="0" min="0">
+        </div>
+        <div>
+          <label>Dietary Requirement</label>
+          <input type="text" id="inputGuestDiet" placeholder="e.g. Vegan, Halal">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button onclick="closeModal('addGuestModal')">Cancel</button>
+        <button class="primary" onclick="saveGuestItem()">Add Guest</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Timeline Modal -->
+<div class="modal-overlay" id="addTimelineModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>Add Timeline Event</h2>
+      <button class="icon-btn" onclick="closeModal('addTimelineModal')">✕</button>
+    </div>
+    <div style="display:grid; gap:12px;">
+      <div style="display:grid; grid-template-columns: 1fr 2fr; gap:10px;">
+        <div>
+          <label>Time</label>
+          <input type="text" id="inputTimeTime" placeholder="18:30">
+        </div>
+        <div>
+          <label>Event Name</label>
+          <input type="text" id="inputTimeTitle" placeholder="e.g. Ring Exchange & Toast">
+        </div>
+      </div>
+      <div>
+        <label>Responsible Person / Vendor</label>
+        <input type="text" id="inputTimeOwner" placeholder="e.g. Maid of Honor / DJ">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button onclick="closeModal('addTimelineModal')">Cancel</button>
+        <button class="primary" onclick="saveTimelineItem()">Add Event</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Import Backup Confirmation Modal -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>📥 Confirm Data Restoration</h2>
+      <button class="icon-btn" onclick="closeModal('importModal')">✕</button>
+    </div>
+    <div id="importPreviewText" style="margin-bottom:16px; font-size:13px; line-height:1.6;" class="muted"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button onclick="closeModal('importModal')">Cancel</button>
+      <button class="primary" onclick="executeImportData()">Replace & Hydrate State</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
 
 <script>
 (() => {
 "use strict";
 
+const STORAGE_KEY = "WAVE_PLANNER_DATA_V2";
+
 const $ = id => document.getElementById(id);
-const connection = navigator.connection ||
-  navigator.mozConnection || navigator.webkitConnection;
 
-const state = {
-  running: false,
-  inFlight: false,
-  timer: null,
-  startedAt: null,
-  samples: [],
-  events: [],
-  logs: [],
-  successes: 0,
-  failures: 0,
-  anomalies: 0,
-  lastLatency: null,
-  lastSampleTime: null,
-  experiment: null,
-  experimentTimer: null,
-  interval: 3000,
-  maxSamples: 300,
-  threshold: 3,
-  endpoint: "https://www.gstatic.com/generate_204"
+// App State Architecture
+let state = {
+  eventDetails: {
+    couple: "Alex & Jordan's Engagement",
+    subtitle: "OFFICIAL CELEBRATION",
+    date: "2026-11-20T18:00",
+    venue: "Grand Bay Palace & Gardens"
+  },
+  budget: {
+    targetBudget: 25000,
+    items: []
+  },
+  meals: {
+    items: []
+  },
+  guests: [],
+  timeline: [],
+  pendingImportData: null
 };
 
-const fmt = (n, digits=1) =>
-  Number.isFinite(n) ? n.toFixed(digits) : "—";
-
-const median = values => {
-  if (!values.length) return NaN;
-  const a = [...values].sort((x,y)=>x-y);
-  const m = Math.floor(a.length/2);
-  return a.length % 2 ? a[m] : (a[m-1]+a[m])/2;
+// Default Demo Dataset
+const defaultDemoData = {
+  eventDetails: {
+    couple: "Alex & Jordan's Engagement",
+    subtitle: "OFFICIAL CELEBRATION",
+    date: "2026-11-20T18:00",
+    venue: "Grand Bay Palace & Gardens"
+  },
+  budget: {
+    targetBudget: 25000,
+    items: [
+      { id: "b1", title: "Palace Garden Venue Booking", category: "Venue & Hotel", estCost: 6500, paidAmount: 3250, dueDate: "2026-09-01", notes: "50% deposit paid. Remaining due 1 week before." },
+      { id: "b2", title: "Full Catering & Open Bar Package", category: "Catering & Bar", estCost: 5200, paidAmount: 1500, dueDate: "2026-10-15", notes: "Covers 80 guests + welcome drinks." },
+      { id: "b3", title: "Lead Photographer & Videographer", category: "Photography & Video", estCost: 3500, paidAmount: 3500, dueDate: "2026-08-10", notes: "Fully paid. Includes drone shots." },
+      { id: "b4", title: "Custom Engagement Rings", category: "Attire & Rings", estCost: 4200, paidAmount: 4200, dueDate: "2026-07-20", notes: "Picked up from jeweler." },
+      { id: "b5", title: "Floral Arches & Stage Decor", category: "Decor & Flowers", estCost: 2800, paidAmount: 1000, dueDate: "2026-11-01", notes: "White roses & eucalyptus theme." },
+      { id: "b6", title: "Acoustic Band & DJ Services", category: "Music & Entertainment", estCost: 1800, paidAmount: 500, dueDate: "2026-10-30", notes: "Includes sound equipment." }
+    ]
+  },
+  meals: {
+    items: [
+      { id: "m1", name: "Artisanal Cheese & Charcuterie Canapés", course: "Appetizers / Canapés", price: 12, count: 80, status: "Approved", dietary: "Gluten-Free Available", notes: "Served during welcome drinks." },
+      { id: "m2", name: "Filet Mignon & Herb Butter Salmon Duo", course: "Main Course", price: 45, count: 80, status: "Approved", dietary: "Halal & Non-Veg", notes: "Plated dinner service." },
+      { id: "m3", name: "Three-Tiered Vanilla Bean & Raspberry Cake", course: "Desserts & Cake", price: 8, count: 80, status: "Tasted", dietary: "Contains Dairy", notes: "Includes cake cutting service." },
+      { id: "m4", name: "Signature Cocktail & Champagne Toast", course: "Beverages & Bar", price: 15, count: 80, status: "Approved", dietary: "Alcoholic / Mocktail option", notes: "Open bar for 4 hours." }
+    ]
+  },
+  guests: [
+    { id: "g1", name: "Marcus Vance", side: "Bride Side", rsvp: "Attending", plusOne: 1, diet: "None" },
+    { id: "g2", name: "Elena Rostova", side: "Groom Side", rsvp: "Attending", plusOne: 0, diet: "Vegetarian" },
+    { id: "g3", name: "David Kim", side: "Mutual Friends", rsvp: "Pending", plusOne: 1, diet: "Gluten-Free" },
+    { id: "g4", name: "Sophia Martinez", side: "VIP / Family", rsvp: "Attending", plusOne: 2, diet: "Halal" }
+  ],
+  timeline: [
+    { id: "t1", time: "17:30", title: "Guest Arrival & Welcome Mocktails", owner: "Venue Hostesses", completed: true },
+    { id: "t2", time: "18:15", title: "Couple Entrance & Ring Exchange", owner: "Event Coordinator", completed: false },
+    { id: "t3", time: "19:00", title: "Plated Dinner Service & Champagne Toasts", owner: "Catering Manager", completed: false },
+    { id: "t4", time: "20:30", title: "First Dance & Cake Cutting Ceremony", owner: "DJ & Photographer", completed: false }
+  ]
 };
 
-const mean = a => a.length ? a.reduce((s,v)=>s+v,0)/a.length : NaN;
+// Utilities & Formatting
+const fmt = num => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(num || 0);
 
-function log(message) {
-  const entry = {time:new Date().toISOString(), message};
-  state.logs.push(entry);
-  if (state.logs.length > 500) state.logs.shift();
-
-  const div = document.createElement("div");
-  div.className = "logline";
-  div.textContent = new Date(entry.time).toLocaleTimeString() + " · " + message;
-  $("eventLog").prepend(div);
-
-  while ($("eventLog").children.length > 120) {
-    $("eventLog").lastElementChild.remove();
-  }
+function showToast(message, type = "info") {
+  const container = $("toastContainer");
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  if (type === "danger") toast.style.borderColor = "var(--red)";
+  if (type === "success") toast.style.borderColor = "var(--green)";
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(-10px)";
+    setTimeout(() => toast.remove(), 300);
+  }, 2800);
 }
 
-function updateConnection() {
-  const online = navigator.onLine;
-
-  $("onlineValue").textContent = online ? "ONLINE" : "OFFLINE";
-  $("onlineValue").className = "value " + (online ? "green" : "red");
-  $("onlineMeter").style.width = online ? "100%" : "0%";
-  $("statusDot").classList.toggle("off", !online);
-  $("statusText").textContent = online ? "BROWSER ONLINE" : "BROWSER OFFLINE";
-  $("visibility").textContent = document.hidden ? "Background" : "Visible";
-
-  $("apiSupport").textContent = connection ? "Available" : "Unavailable";
-  $("effectiveType").textContent =
-    connection?.effectiveType || connection?.type || "Not exposed";
-
-  $("downlinkValue").textContent =
-    connection?.downlink != null ? fmt(connection.downlink,2) : "—";
-
-  $("rttValue").textContent =
-    connection?.rtt != null ? fmt(connection.rtt,0) : "—";
-
-  $("saveValue").textContent =
-    connection?.saveData == null ? "Unknown" :
-    connection.saveData ? "Enabled" : "Disabled";
-}
-
-function successfulSamples() {
-  return state.samples.filter(s => Number.isFinite(s.ms));
-}
-
-function getStatistics() {
-  const a = successfulSamples().map(s => s.ms);
-  const m = mean(a);
-  const med = median(a);
-  const mad = median(a.map(v=>Math.abs(v-med)));
-  const variance = a.length
-    ? mean(a.map(v=>(v-m)**2)) : NaN;
-  const sorted = [...a].sort((x,y)=>x-y);
-
-  return {
-    count:a.length,
-    mean:m,
-    median:med,
-    mad,
-    std:Math.sqrt(variance),
-    min:a.length ? Math.min(...a) : NaN,
-    max:a.length ? Math.max(...a) : NaN,
-    p95:sorted.length ? sorted[Math.min(
-      sorted.length-1,Math.ceil(sorted.length*.95)-1
-    )] : NaN
-  };
-}
-
-function anomalyFor(ms) {
-  const values = successfulSamples().slice(-30,-1).map(s=>s.ms);
-  if (values.length < 8) {
-    return {anomaly:false, baseline:median(values), score:0, reason:"Building baseline"};
-  }
-
-  const med = median(values);
-  const mad = median(values.map(v=>Math.abs(v-med)));
-
-  // MAD is robust to isolated extreme observations.
-  // The 1 ms floor avoids division by zero on stable connections.
-  const robustScale = Math.max(1,1.4826*mad);
-  const score = Math.abs(ms-med)/robustScale;
-
-  return {
-    anomaly:score >= state.threshold,
-    baseline:med,
-    score,
-    reason:score >= state.threshold
-      ? "Unusual response time"
-      : "Within expected range"
-  };
-}
-
-function addSample(sample) {
-  state.samples.push(sample);
-
-  if (state.samples.length > state.maxSamples) {
-    state.samples.splice(0,state.samples.length-state.maxSamples);
-  }
-
-  render();
-}
-
-async function takeSample() {
-  if (state.inFlight) return;
-  state.inFlight = true;
-  $("sampleBtn").disabled = true;
-
-  const start = performance.now();
-  let ms = NaN;
-  let ok = false;
-  let error = "";
-
+// State Persistence
+function saveState() {
   try {
-    if (!navigator.onLine) throw new Error("Browser reports offline");
-
-    // Opaque cross-origin response is sufficient for elapsed-time measurement.
-    // It does not reveal the server response body or server-side processing time.
-    const controller = new AbortController();
-    const timeout = setTimeout(()=>controller.abort(),8000);
-
-    try {
-      await fetch(state.endpoint+"?t="+Date.now(),{
-        method:"GET",
-        mode:"no-cors",
-        cache:"no-store",
-        signal:controller.signal
-      });
-      ms = performance.now()-start;
-      ok = true;
-    } finally {
-      clearTimeout(timeout);
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    $("storageDot").className = "dot";
+    $("storageStatus").textContent = "OFFLINE SYNC ACTIVE";
   } catch (e) {
-    error = e.name === "AbortError" ? "Request timed out" : e.message;
+    console.error("Save error", e);
+    $("storageDot").className = "dot yellow";
+    $("storageStatus").textContent = "SYNC WARNING";
   }
-
-  const now = new Date();
-  let jitter = NaN;
-
-  if (ok) {
-    state.successes++;
-
-    if (Number.isFinite(state.lastLatency)) {
-      jitter = Math.abs(ms-state.lastLatency);
-    }
-
-    const detection = anomalyFor(ms);
-
-    if (detection.anomaly) {
-      state.anomalies++;
-      log("Latency anomaly: "+fmt(ms)+" ms; baseline "+fmt(detection.baseline)+" ms");
-    }
-
-    state.lastLatency = ms;
-    state.lastSampleTime = now.toISOString();
-
-    addSample({
-      time:now.toISOString(),
-      ms,
-      jitter,
-      ok:true,
-      anomaly:detection.anomaly,
-      baseline:detection.baseline,
-      score:detection.score,
-      condition:state.experiment?.condition || "",
-      experiment:state.experiment?.name || "",
-      notes:state.experiment?.notes || ""
-    });
-
-    $("latencyValue").innerHTML = fmt(ms)+' <span class="unit">ms</span>';
-    $("latencyMeter").style.width = Math.min(100,ms/10)+"%";
-    $("lastResult").textContent = "Success";
-  } else {
-    state.failures++;
-
-    addSample({
-      time:now.toISOString(),
-      ms:NaN,
-      jitter:NaN,
-      ok:false,
-      anomaly:false,
-      baseline:NaN,
-      score:NaN,
-      condition:state.experiment?.condition || "",
-      experiment:state.experiment?.name || "",
-      notes:state.experiment?.notes || "",
-      error
-    });
-
-    $("lastResult").textContent = error || "Failed";
-    log("Request failed: "+error);
-  }
-
-  state.inFlight = false;
-  $("sampleBtn").disabled = false;
-  render();
 }
 
-function drawLineChart(canvas,values,options={}) {
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      state = JSON.parse(raw);
+    } catch (e) {
+      console.error("Failed to parse storage, loading defaults", e);
+      state = JSON.parse(JSON.stringify(defaultDemoData));
+    }
+  } else {
+    state = JSON.parse(JSON.stringify(defaultDemoData));
+  }
+}
+
+// Global Tab Navigation
+window.switchTab = (tabId, btn) => {
+  document.querySelectorAll(".tab-content").forEach(el => el.style.display = "none");
+  document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+  $(tabId).style.display = "block";
+  if (btn) btn.classList.add("active");
+  render();
+};
+
+// Countdown Timer Engine
+function updateCountdown() {
+  if (!state.eventDetails?.date) return;
+  const target = new Date(state.eventDetails.date).getTime();
+  const now = new Date().getTime();
+  const diff = Math.max(0, target - now);
+
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+  $("cdDays").textContent = String(days).padStart(2, '0');
+  $("cdHours").textContent = String(hours).padStart(2, '0');
+  $("cdMins").textContent = String(mins).padStart(2, '0');
+}
+
+// Modal Handlers
+window.openModal = (id) => {
+  if (id === 'editEventModal') {
+    $("inputEventCouple").value = state.eventDetails.couple || "";
+    $("inputEventSubtitle").value = state.eventDetails.subtitle || "";
+    $("inputEventDate").value = state.eventDetails.date || "";
+    $("inputEventVenue").value = state.eventDetails.venue || "";
+  }
+  $(id).classList.add("open");
+};
+
+window.closeModal = (id) => {
+  $(id).classList.remove("open");
+};
+
+// Event Details Handlers
+window.saveEventDetails = () => {
+  state.eventDetails.couple = $("inputEventCouple").value.trim() || "Alex & Jordan";
+  state.eventDetails.subtitle = $("inputEventSubtitle").value.trim() || "CELEBRATION";
+  state.eventDetails.date = $("inputEventDate").value;
+  state.eventDetails.venue = $("inputEventVenue").value.trim() || "TBD";
+  saveState();
+  closeModal('editEventModal');
+  render();
+  showToast("Event details updated!", "success");
+};
+
+// Target Budget Handler
+window.promptSetTargetBudget = () => {
+  const current = state.budget.targetBudget;
+  const input = prompt("Set total overall target budget ($):", current);
+  if (input !== null) {
+    const parsed = parseFloat(input);
+    if (!isNaN(parsed) && parsed >= 0) {
+      state.budget.targetBudget = parsed;
+      saveState();
+      render();
+      showToast("Target budget updated!", "success");
+    }
+  }
+};
+
+// Budget Operations
+window.saveBudgetItem = () => {
+  const editId = $("budgetItemEditId").value;
+  const title = $("inputBudgetTitle").value.trim();
+  const category = $("inputBudgetCategory").value;
+  const estCost = parseFloat($("inputBudgetEstCost").value) || 0;
+  const paidAmount = parseFloat($("inputBudgetAmountPaid").value) || 0;
+  const dueDate = $("inputBudgetDueDate").value;
+  const notes = $("inputBudgetNotes").value.trim();
+
+  if (!title) {
+    showToast("Please enter an item title", "danger");
+    return;
+  }
+
+  if (editId) {
+    const idx = state.budget.items.findIndex(i => i.id === editId);
+    if (idx !== -1) {
+      state.budget.items[idx] = { id: editId, title, category, estCost, paidAmount, dueDate, notes };
+    }
+  } else {
+    state.budget.items.push({
+      id: "b_" + Date.now(),
+      title, category, estCost, paidAmount, dueDate, notes
+    });
+  }
+
+  saveState();
+  closeModal('addBudgetItemModal');
+  render();
+  showToast(editId ? "Line item updated" : "Line item added", "success");
+};
+
+window.quickAdjustPayment = (id, percent) => {
+  const item = state.budget.items.find(i => i.id === id);
+  if (!item) return;
+  if (percent === 100) {
+    item.paidAmount = item.estCost;
+  } else if (percent === 50) {
+    item.paidAmount = Math.round(item.estCost * 0.5);
+  }
+  saveState();
+  render();
+  showToast(`Updated payment for ${item.title}`);
+};
+
+window.deleteBudgetItem = (id) => {
+  state.budget.items = state.budget.items.filter(i => i.id !== id);
+  saveState();
+  render();
+  showToast("Item deleted", "danger");
+};
+
+window.editBudgetItem = (id) => {
+  const item = state.budget.items.find(i => i.id === id);
+  if (!item) return;
+  $("budgetItemModalTitle").textContent = "Edit Budget Line Item";
+  $("budgetItemEditId").value = item.id;
+  $("inputBudgetTitle").value = item.title;
+  $("inputBudgetCategory").value = item.category;
+  $("inputBudgetEstCost").value = item.estCost;
+  $("inputBudgetAmountPaid").value = item.paidAmount;
+  $("inputBudgetDueDate").value = item.dueDate || "";
+  $("inputBudgetNotes").value = item.notes || "";
+  openModal('addBudgetItemModal');
+};
+
+// Meal Operations
+window.saveMealItem = () => {
+  const editId = $("mealEditId").value;
+  const name = $("inputMealName").value.trim();
+  const course = $("inputMealCourse").value;
+  const status = $("inputMealStatus").value;
+  const price = parseFloat($("inputMealPrice").value) || 0;
+  const count = parseInt($("inputMealCount").value, 10) || 0;
+  const dietary = $("inputMealDietary").value.trim();
+  const notes = $("inputMealNotes").value.trim();
+
+  if (!name) {
+    showToast("Please enter a dish or package name", "danger");
+    return;
+  }
+
+  if (editId) {
+    const idx = state.meals.items.findIndex(i => i.id === editId);
+    if (idx !== -1) {
+      state.meals.items[idx] = { id: editId, name, course, status, price, count, dietary, notes };
+    }
+  } else {
+    state.meals.items.push({
+      id: "m_" + Date.now(),
+      name, course, status, price, count, dietary, notes
+    });
+  }
+
+  saveState();
+  closeModal('addMealModal');
+  render();
+  showToast(editId ? "Menu item updated" : "Menu item added", "success");
+};
+
+window.deleteMealItem = (id) => {
+  state.meals.items = state.meals.items.filter(i => i.id !== id);
+  saveState();
+  render();
+  showToast("Menu package deleted");
+};
+
+window.syncMealToBudgetChecklist = () => {
+  const totalMealCost = state.meals.items.reduce((sum, item) => sum + (item.price * item.count), 0);
+  let cateringItem = state.budget.items.find(i => i.category === "Catering & Bar" || i.title.toLowerCase().includes("catering"));
+
+  if (cateringItem) {
+    cateringItem.estCost = totalMealCost;
+    showToast(`Synced Catering total (${fmt(totalMealCost)}) to budget!`, "success");
+  } else {
+    state.budget.items.push({
+      id: "b_" + Date.now(),
+      title: "Catering & Menu Package (Synced)",
+      category: "Catering & Bar",
+      estCost: totalMealCost,
+      paidAmount: 0,
+      dueDate: state.eventDetails.date ? state.eventDetails.date.split("T")[0] : "",
+      notes: "Auto-synced from Meal Selection tab"
+    });
+    showToast(`Created new Catering budget item (${fmt(totalMealCost)})`, "success");
+  }
+
+  saveState();
+  render();
+};
+
+// Guest & Timeline Operations
+window.saveGuestItem = () => {
+  const name = $("inputGuestName").value.trim();
+  const side = $("inputGuestSide").value;
+  const rsvp = $("inputGuestRSVP").value;
+  const plusOne = parseInt($("inputGuestPlusOne").value, 10) || 0;
+  const diet = $("inputGuestDiet").value.trim();
+
+  if (!name) {
+    showToast("Please enter guest name", "danger");
+    return;
+  }
+
+  state.guests.push({ id: "g_" + Date.now(), name, side, rsvp, plusOne, diet });
+  saveState();
+  closeModal('addGuestModal');
+  render();
+  showToast("Guest added to RSVP list");
+};
+
+window.deleteGuest = (id) => {
+  state.guests = state.guests.filter(g => g.id !== id);
+  saveState();
+  render();
+};
+
+window.saveTimelineItem = () => {
+  const time = $("inputTimeTime").value.trim();
+  const title = $("inputTimeTitle").value.trim();
+  const owner = $("inputTimeOwner").value.trim();
+
+  if (!title) {
+    showToast("Please enter an event title", "danger");
+    return;
+  }
+
+  state.timeline.push({ id: "t_" + Date.now(), time: time || "12:00", title, owner, completed: false });
+  state.timeline.sort((a,b) => a.time.localeCompare(b.time));
+  saveState();
+  closeModal('addTimelineModal');
+  render();
+};
+
+window.toggleTimelineCompleted = (id) => {
+  const item = state.timeline.find(t => t.id === id);
+  if (item) {
+    item.completed = !item.completed;
+    saveState();
+    render();
+  }
+};
+
+window.deleteTimelineItem = (id) => {
+  state.timeline = state.timeline.filter(t => t.id !== id);
+  saveState();
+  render();
+};
+
+// Import & Export Architecture
+window.exportJSON = () => {
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+  const dlAnchorElem = document.createElement('a');
+  dlAnchorElem.setAttribute("href", dataStr);
+  dlAnchorElem.setAttribute("download", `wave-planner-backup-${Date.now()}.json`);
+  document.body.appendChild(dlAnchorElem);
+  dlAnchorElem.click();
+  dlAnchorElem.remove();
+  showToast("Exported app data JSON!", "success");
+};
+
+window.handleImportFile = (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed.budget || !parsed.meals) {
+        throw new Error("Invalid schema");
+      }
+      state.pendingImportData = parsed;
+      const budgetItemsCount = parsed.budget?.items?.length || 0;
+      const mealItemsCount = parsed.meals?.items?.length || 0;
+      const guestCount = parsed.guests?.length || 0;
+
+      $("importPreviewText").innerHTML = `
+        Ready to restore telemetry backup data:<br>
+        • Event: <strong>${parsed.eventDetails?.couple || "Event"}</strong><br>
+        • Budget Items: <strong>${budgetItemsCount}</strong><br>
+        • Menu Packages: <strong>${mealItemsCount}</strong><br>
+        • Guest Records: <strong>${guestCount}</strong><br><br>
+        <span class="red">Warning: This will overwrite your existing local state.</span>
+      `;
+      openModal('importModal');
+    } catch (err) {
+      showToast("Invalid JSON backup file", "danger");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+};
+
+window.executeImportData = () => {
+  if (state.pendingImportData) {
+    state = state.pendingImportData;
+    state.pendingImportData = null;
+    saveState();
+    closeModal('importModal');
+    render();
+    showToast("Data restored successfully!", "success");
+  }
+};
+
+window.loadDemoData = () => {
+  state = JSON.parse(JSON.stringify(defaultDemoData));
+  saveState();
+  render();
+  showToast("Sample demo data loaded!", "info");
+};
+
+window.confirmResetData = () => {
+  if (prompt("Type 'RESET' to clear all app data:") === "RESET") {
+    state = {
+      eventDetails: { couple: "New Celebration", subtitle: "PLANNER", date: "", venue: "" },
+      budget: { targetBudget: 10000, items: [] },
+      meals: { items: [] },
+      guests: [],
+      timeline: []
+    };
+    saveState();
+    render();
+    showToast("All data cleared", "danger");
+  }
+};
+
+// Canvas Drawing Analytics (Pure Vanilla JS Canvas)
+function renderDonutChart() {
+  const canvas = $("chartPaymentDonut");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio||1,2);
+  canvas.width = rect.width * 2;
+  canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
 
-  if (!rect.width) return;
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0, 0, w, h);
 
-  canvas.width = Math.round(rect.width*dpr);
-  canvas.height = Math.round(rect.height*dpr);
+  let totalEst = 0, totalPaid = 0;
+  state.budget.items.forEach(i => { totalEst += i.estCost; totalPaid += i.paidAmount; });
+  const remaining = Math.max(0, totalEst - totalPaid);
 
-  const w = canvas.width, h = canvas.height;
-  ctx.clearRect(0,0,w,h);
-  ctx.fillStyle="#0a101d";
-  ctx.fillRect(0,0,w,h);
-
-  const pad=36*dpr;
-  const right=w-12*dpr;
-  const top=13*dpr;
-  const bottom=h-25*dpr;
-  const gw=right-pad;
-  const gh=bottom-top;
-
-  ctx.font=`${10*dpr}px system-ui`;
-  ctx.strokeStyle="#233149";
-  ctx.fillStyle="#8999b6";
-  ctx.lineWidth=1*dpr;
-
-  const valid=values.filter(v=>Number.isFinite(v.value));
-  const max=Math.max(10,...valid.map(v=>v.value))*1.12;
-
-  for(let i=0;i<=4;i++) {
-    const y=top+gh*i/4;
-    ctx.beginPath();
-    ctx.moveTo(pad,y);
-    ctx.lineTo(right,y);
-    ctx.stroke();
-    ctx.fillText((max*(1-i/4)).toFixed(0),2*dpr,y+3*dpr);
-  }
-
-  if(!values.length) {
-    ctx.fillText("Waiting for measurements",pad+10*dpr,h/2);
-    return;
-  }
-
-  let previous=null;
-
-  values.forEach((v,i)=>{
-    if(!Number.isFinite(v.value)) {
-      previous=null;
-      return;
-    }
-
-    const x=pad+(values.length===1?gw/2:i*gw/(values.length-1));
-    const y=bottom-(v.value/max)*gh;
-
-    if(previous) {
-      ctx.strokeStyle=v.anomaly?"#ff637e":"#43f5df";
-      ctx.lineWidth=1.8*dpr;
-      ctx.beginPath();
-      ctx.moveTo(previous.x,previous.y);
-      ctx.lineTo(x,y);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle=v.anomaly?"#ff637e":
-      options.color || "#43f5df";
-    ctx.beginPath();
-    ctx.arc(x,y,2.5*dpr,0,Math.PI*2);
-    ctx.fill();
-
-    previous={x,y};
-  });
-}
-
-function renderCharts() {
-  const all=state.samples;
-  const recent=all.slice(-80);
-
-  drawLineChart($("latencyChart"),recent.map(s=>({
-    value:s.ms, anomaly:s.anomaly
-  })));
-
-  const variation=[];
-  for(let i=1;i<recent.length;i++) {
-    const a=recent[i-1].ms,b=recent[i].ms;
-    variation.push({
-      value:Number.isFinite(a)&&Number.isFinite(b)?Math.abs(b-a):NaN,
-      anomaly:recent[i].anomaly
-    });
-  }
-
-  drawLineChart($("variationChart"),variation,{color:"#729bff"});
-
-  const timeline=all.slice(-80).map(s=>({
-    value:s.ms,
-    anomaly:s.anomaly
-  }));
-
-  drawLineChart($("timelineChart"),timeline);
-}
-
-function renderTable() {
-  const body=$("historyTable");
-  body.replaceChildren();
-
-  const recent=state.samples.slice(-30).reverse();
-
-  if(!recent.length) {
-    const tr=document.createElement("tr");
-    const td=document.createElement("td");
-    td.colSpan=6;
-    td.className="empty";
-    td.textContent="No measurements yet. Start monitoring.";
-    tr.append(td);
-    body.append(tr);
-    return;
-  }
-
-  for(const s of recent) {
-    const tr=document.createElement("tr");
-    const vals=[
-      new Date(s.time).toLocaleTimeString(),
-      Number.isFinite(s.ms)?fmt(s.ms)+" ms":"Failed",
-      Number.isFinite(s.jitter)?fmt(s.jitter)+" ms":"—",
-      !s.ok?"Failed":s.anomaly?"Anomaly":"Normal",
-      s.condition||"—",
-      s.notes||s.error||"—"
-    ];
-
-    vals.forEach((value,i)=>{
-      const td=document.createElement("td");
-      td.textContent=value;
-      if(i===3) td.className=!s.ok||s.anomaly?"red":"green";
-      tr.append(td);
-    });
-
-    body.append(tr);
-  }
-}
-
-function render() {
-  const stats=getStatistics();
-  const samples=state.samples;
-  const total=state.successes+state.failures;
-
-  $("successValue").textContent=state.successes;
-  $("failureValue").textContent=state.failures;
-  $("sampleCount").textContent=samples.length;
-  $("chartCount").textContent=samples.length+" samples";
-
-  $("jitterValue").innerHTML =
-    fmt(mean(samples.map(s=>s.jitter).filter(Number.isFinite)))+
-    ' <span class="unit">ms</span>';
-
-  $("meanValue").textContent=fmt(stats.mean)+" ms";
-  $("medianValue").textContent=fmt(stats.median)+" ms";
-  $("p95Value").textContent=fmt(stats.p95)+" ms";
-
-  $("minValue").textContent=fmt(stats.min)+" ms";
-  $("maxValue").textContent=fmt(stats.max)+" ms";
-  $("stdValue").textContent=fmt(stats.std)+" ms";
-  $("madValue").textContent=fmt(stats.mad)+" ms";
-  $("successRate").textContent=total
-    ? (100*state.successes/total).toFixed(1)+"%" : "—";
-
-  const values=successfulSamples().slice(-30,-1).map(s=>s.ms);
-  const base=median(values);
-
-  $("baselineValue").textContent=Number.isFinite(base)?fmt(base)+" ms":"—";
-
-  const recentAnomaly=samples.slice(-30).filter(s=>s.anomaly).length;
-  $("anomalyCount").textContent=state.anomalies;
-
-  if(values.length<8) {
-    $("anomalyValue").textContent="CALIBRATING";
-    $("anomalyDescription").textContent="Need at least 8 previous successful samples";
-    $("anomalyMeter").style.width="10%";
-  } else {
-    $("anomalyValue").textContent=recentAnomaly?"ACTIVITY":"STABLE";
-    $("anomalyValue").className="value "+(recentAnomaly?"yellow":"green");
-    $("anomalyDescription").textContent=recentAnomaly
-      ?recentAnomaly+" unusual latency sample(s) in recent history"
-      :"No recent latency anomalies";
-    $("anomalyMeter").style.width=Math.min(100,recentAnomaly*15)+"%";
-  }
-
-  renderCharts();
-  renderTable();
-  updateConnection();
-  updateDurations();
-}
-
-function updateDurations() {
-  const elapsed=state.startedAt?Date.now()-state.startedAt:0;
-  $("sessionDuration").textContent=formatDuration(elapsed);
-
-  const exElapsed=state.experiment?Date.now()-state.experiment.started:0;
-  $("experimentDuration").textContent=formatDuration(exElapsed);
-}
-
-function formatDuration(ms) {
-  const total=Math.floor(ms/1000);
-  const h=Math.floor(total/3600);
-  const m=Math.floor((total%3600)/60);
-  const s=total%60;
-
-  return h
-    ?String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")
-    :String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
-}
-
-function startMonitoring() {
-  if(state.running) {
-    stopMonitoring();
-    return;
-  }
-
-  state.running=true;
-  if(!state.startedAt) state.startedAt=Date.now();
-
-  $("startBtn").textContent="■ Stop Monitoring";
-  $("startBtn").classList.remove("primary");
-  log("Monitoring started; interval "+state.interval+" ms");
-
-  takeSample();
-  state.timer=setInterval(takeSample,state.interval);
-}
-
-function stopMonitoring() {
-  state.running=false;
-  clearInterval(state.timer);
-  state.timer=null;
-  $("startBtn").textContent="▶ Start Monitoring";
-  $("startBtn").classList.add("primary");
-  log("Monitoring stopped");
-}
-
-function recordEvent(label,details={}) {
-  const event={
-    time:new Date().toISOString(),
-    label,
-    condition:details.condition||"",
-    notes:details.notes||""
-  };
-
-  state.events.push(event);
-  log("Event: "+label+(event.notes?" — "+event.notes:""));
-  render();
-}
-
-function beginExperiment() {
-  if(state.experiment) {
-    log("An experiment is already running");
-    return;
-  }
-
-  state.experiment={
-    name:$("experimentName").value.trim()||"Untitled experiment",
-    condition:$("condition").value,
-    notes:$("experimentNotes").value.trim(),
-    started:Date.now(),
-    startISO:new Date().toISOString()
-  };
-
-  $("experimentStatus").textContent="Recording";
-  $("beginExperiment").disabled=true;
-  $("endExperiment").disabled=false;
-
-  recordEvent("Experiment started",{
-    condition:state.experiment.condition,
-    notes:state.experiment.name
-  });
-
-  if(!state.running) startMonitoring();
-}
-
-function changeCondition() {
-  if(!state.experiment) {
-    log("Start an experiment before recording experimental conditions");
-    return;
-  }
-
-  state.experiment.condition=$("condition").value;
-  state.experiment.notes=$("experimentNotes").value.trim();
-
-  recordEvent("Condition changed",{
-    condition:state.experiment.condition,
-    notes:state.experiment.notes
-  });
-}
-
-function endExperiment() {
-  if(!state.experiment) return;
-
-  recordEvent("Experiment finished",{
-    condition:state.experiment.condition,
-    notes:state.experiment.name
-  });
-
-  state.experiment=null;
-  $("experimentStatus").textContent="Finished";
-  $("beginExperiment").disabled=false;
-  $("endExperiment").disabled=true;
-  log("Experiment completed");
-}
-
-function download(filename,content,type) {
-  const blob=new Blob([content],{type});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;
-  a.download=filename;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
-function exportCSV() {
-  const rows=[
-    ["timestamp","latency_ms","jitter_ms","success","anomaly",
-     "baseline_ms","anomaly_score","condition","experiment","notes","error"]
+  const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2.6;
+  const segments = [
+    { value: totalPaid, color: "#61f6a6", label: "Paid" },
+    { value: remaining, color: "#ff637e", label: "Remaining" }
   ];
 
-  state.samples.forEach(s=>rows.push([
-    s.time,s.ms,s.jitter,s.ok,s.anomaly,s.baseline,s.score,
-    s.condition,s.experiment,s.notes,s.error||""
-  ]));
+  const total = totalPaid + remaining || 1;
+  let startAngle = -Math.PI / 2;
 
-  state.events.forEach(e=>rows.push([
-    e.time,"","","","EVENT","","",e.condition,"",e.notes,e.label
-  ]));
-
-  const csv=rows.map(row=>row.map(v=>{
-    let s=String(v??"");
-    // Protect spreadsheet software against formula injection.
-    if(/^[=+\-@\t\r]/.test(s)) s="'"+s;
-    return '"'+s.replace(/"/g,'""')+'"';
-  }).join(",")).join("\r\n");
-
-  download("wave-lab-"+Date.now()+".csv",csv,"text/csv;charset=utf-8");
-  log("CSV exported");
-}
-
-function exportJSON() {
-  const data={
-    app:"WAVE//LAB",
-    version:"2.0",
-    exportedAt:new Date().toISOString(),
-    environment:{
-      browserOnline:navigator.onLine,
-      connectionType:connection?.effectiveType||null,
-      downlinkMbps:connection?.downlink??null,
-      reportedRttMs:connection?.rtt??null
-    },
-    settings:{
-      intervalMs:state.interval,
-      maxSamples:state.maxSamples,
-      anomalyThreshold:state.threshold
-    },
-    summary:getStatistics(),
-    samples:state.samples,
-    events:state.events,
-    logs:state.logs
-  };
-
-  download("wave-lab-"+Date.now()+".json",
-    JSON.stringify(data,null,2),"application/json");
-  log("JSON exported");
-}
-
-$("startBtn").addEventListener("click",startMonitoring);
-$("sampleBtn").addEventListener("click",takeSample);
-$("markBtn").addEventListener("click",()=>{
-  const label=prompt("Describe the event:");
-  if(label!==null&&label.trim()) recordEvent(label.trim(),{
-    condition:$("condition").value,
-    notes:$("experimentNotes").value.trim()
+  segments.forEach(seg => {
+    const sliceAngle = (seg.value / total) * 2 * Math.PI;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, startAngle, startAngle + sliceAngle);
+    ctx.arc(cx, cy, r * 0.62, startAngle + sliceAngle, startAngle, true);
+    ctx.closePath();
+    ctx.fillStyle = seg.color;
+    ctx.fill();
+    startAngle += sliceAngle;
   });
-});
 
-$("settingsBtn").addEventListener("click",()=>{
-  $("settingsPanel").hidden=!$("settingsPanel").hidden;
-});
+  // Inner text
+  ctx.fillStyle = "#eaf1ff";
+  ctx.font = "bold 16px system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(fmt(totalPaid), cx, cy - 8);
+  ctx.fillStyle = "#8999b6";
+  ctx.font = "11px system-ui";
+  ctx.fillText("of " + fmt(totalEst), cx, cy + 12);
+}
 
-$("applySettings").addEventListener("click",()=>{
-  state.interval=Number($("intervalInput").value);
-  state.maxSamples=Number($("maxInput").value);
-  state.threshold=Number($("thresholdInput").value);
+function renderCategoryChart() {
+  const canvas = $("chartCategory");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * 2;
+  canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
 
-  if(state.samples.length>state.maxSamples) {
-    state.samples=state.samples.slice(-state.maxSamples);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const categories = {};
+  state.budget.items.forEach(i => {
+    categories[i.category] = (categories[i.category] || 0) + i.estCost;
+  });
+
+  const keys = Object.keys(categories);
+  if (!keys.length) {
+    ctx.fillStyle = "#8999b6";
+    ctx.font = "12px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("No budget items added", w / 2, h / 2);
+    return;
   }
 
-  if(state.running) {
-    clearInterval(state.timer);
-    state.timer=setInterval(takeSample,state.interval);
-  }
+  const maxVal = Math.max(...Object.values(categories), 1);
+  const barHeight = 18;
+  const gap = 12;
+  let y = 10;
 
-  log("Settings applied");
-  render();
-});
+  keys.forEach((cat, idx) => {
+    const val = categories[cat];
+    const barW = (val / maxVal) * (w - 120);
 
-$("beginExperiment").addEventListener("click",beginExperiment);
-$("recordCondition").addEventListener("click",changeCondition);
-$("endExperiment").addEventListener("click",endExperiment);
-$("exportBtn").addEventListener("click",exportCSV);
-$("jsonBtn").addEventListener("click",exportJSON);
-$("clearLog").addEventListener("click",()=>{
-  state.logs=[];
-  $("eventLog").replaceChildren();
-});
+    ctx.fillStyle = "#8999b6";
+    ctx.font = "11px system-ui";
+    ctx.textAlign = "left";
+    ctx.fillText(cat.length > 15 ? cat.substring(0, 14) + "…" : cat, 0, y + 13);
 
-$("resetStats").addEventListener("click",()=>{
-  if(!confirm("Clear all measurements and reset session statistics?")) return;
+    ctx.fillStyle = "#253149";
+    ctx.beginPath();
+    ctx.roundRect(110, y, w - 120, barHeight, 4);
+    ctx.fill();
 
-  stopMonitoring();
-  state.samples=[];
-  state.events=[];
-  state.successes=0;
-  state.failures=0;
-  state.anomalies=0;
-  state.lastLatency=null;
-  state.startedAt=Date.now();
-  state.experiment=null;
+    ctx.fillStyle = idx % 2 === 0 ? "#43f5df" : "#729bff";
+    ctx.beginPath();
+    ctx.roundRect(110, y, Math.max(4, barW), barHeight, 4);
+    ctx.fill();
 
-  $("experimentStatus").textContent="Idle";
-  $("beginExperiment").disabled=false;
-  $("endExperiment").disabled=true;
-
-  log("Session reset");
-  render();
-});
-
-window.addEventListener("online",()=>{
-  updateConnection();
-  log("Browser reports online");
-});
-
-window.addEventListener("offline",()=>{
-  updateConnection();
-  log("Browser reports offline");
-});
-
-document.addEventListener("visibilitychange",()=>{
-  updateConnection();
-  log(document.hidden
-    ?"Page hidden; browser may throttle monitoring"
-    :"Page visible");
-});
-
-if(connection?.addEventListener) {
-  connection.addEventListener("change",()=>{
-    updateConnection();
-    log("Browser network information changed");
+    y += barHeight + gap;
   });
 }
 
-window.addEventListener("resize",renderCharts);
+// Master Render Engine
+function render() {
+  // Update Header Banner & Countdown
+  $("eventCouple").textContent = state.eventDetails.couple || "Alex & Jordan";
+  $("eventSubtitle").textContent = state.eventDetails.subtitle || "OFFICIAL CELEBRATION";
+  $("eventVenue").textContent = `📍 ${state.eventDetails.venue || 'Venue TBD'} · ${state.eventDetails.date ? new Date(state.eventDetails.date).toLocaleDateString() : ''}`;
+  updateCountdown();
 
-setInterval(updateDurations,1000);
+  // Compute Totals
+  let totalEst = 0, totalPaid = 0, paidItems = 0, partialItems = 0;
+  state.budget.items.forEach(item => {
+    totalEst += item.estCost;
+    totalPaid += item.paidAmount;
+    if (item.paidAmount >= item.estCost && item.estCost > 0) paidItems++;
+    else if (item.paidAmount > 0) partialItems++;
+  });
 
-updateConnection();
-render();
-log("WAVE//LAB initialized");
-log("Radio-level measurements are unavailable in browser-only mode");
+  const targetBudget = state.budget.targetBudget || 0;
+  const variance = targetBudget - totalEst;
+  const remainingPaid = Math.max(0, totalEst - totalPaid);
+  const paidPct = totalEst > 0 ? Math.round((totalPaid / totalEst) * 100) : 0;
+  const checklistPct = state.budget.items.length > 0 ? Math.round((paidItems / state.budget.items.length) * 100) : 0;
+
+  // TAB 1 KPIs
+  $("kpiTargetBudget").textContent = fmt(targetBudget);
+  $("kpiCommittedEst").textContent = fmt(totalEst);
+  $("kpiVariance").textContent = (variance >= 0 ? "+" : "") + fmt(variance);
+  $("kpiVariance").className = variance >= 0 ? "green" : "red";
+
+  $("kpiPaid").textContent = fmt(totalPaid);
+  $("meterPaidProgress").style.width = Math.min(100, paidPct) + "%";
+  $("kpiRemaining").textContent = fmt(remainingPaid);
+  $("kpiPaidPercent").textContent = paidPct + "%";
+
+  $("kpiChecklistProgress").textContent = checklistPct + "%";
+  $("meterChecklist").style.width = checklistPct + "%";
+  $("kpiPaidItemsCount").textContent = `${paidItems} / ${state.budget.items.length}`;
+  $("kpiPartialCount").textContent = partialItems;
+
+  // Catering KPI
+  const mealTotal = state.meals.items.reduce((s, i) => s + (i.price * i.count), 0);
+  const totalGuests = state.guests.filter(g => g.rsvp === "Attending").reduce((s, g) => s + 1 + g.plusOne, 0);
+  $("kpiCateringTotal").textContent = fmt(mealTotal);
+  $("kpiGuestCount").textContent = totalGuests;
+  $("kpiAvgCostPerGuest").textContent = totalGuests > 0 ? fmt(mealTotal / totalGuests) : fmt(0);
+
+  // Overview Pending Items Widget
+  const pendingItems = state.budget.items.filter(i => i.paidAmount < i.estCost);
+  $("badgePendingCount").textContent = `${pendingItems.length} Pending`;
+  const pendingContainer = $("overviewPendingList");
+  pendingContainer.innerHTML = "";
+
+  if (!pendingItems.length) {
+    pendingContainer.innerHTML = `<div class="span12 tiny muted" style="padding:12px;">🎉 All budget line items are fully paid!</div>`;
+  } else {
+    pendingItems.slice(0, 4).forEach(item => {
+      const rem = item.estCost - item.paidAmount;
+      const card = document.createElement("div");
+      card.className = "card span6";
+      card.style.padding = "12px";
+      card.innerHTML = `
+        <div class="row">
+          <strong>${item.title}</strong>
+          <span class="badge ${item.paidAmount > 0 ? 'partial' : 'unpaid'}">${item.paidAmount > 0 ? 'Partial' : 'Unpaid'}</span>
+        </div>
+        <div class="statrow" style="margin-top:6px;">
+          <span>Remaining: <strong class="red">${fmt(rem)}</strong></span>
+          <button class="primary" style="padding:4px 8px; min-height:28px; font-size:11px;" onclick="quickAdjustPayment('${item.id}', 100)">Mark Paid</button>
+        </div>
+      `;
+      pendingContainer.appendChild(card);
+    });
+  }
+
+  // TAB 2: BUDGET RENDER
+  $("budgetCurrentTarget").textContent = fmt(targetBudget);
+  renderBudgetTab();
+
+  // TAB 3: CATERING RENDER
+  renderMealTab();
+
+  // TAB 4: GUESTS & TIMELINE RENDER
+  renderGuestsAndTimeline();
+
+  // Draw Charts
+  setTimeout(() => {
+    renderDonutChart();
+    renderCategoryChart();
+  }, 50);
+}
+
+function renderBudgetTab() {
+  const searchTerm = ($("budgetSearch")?.value || "").toLowerCase();
+  const filterStatus = $("budgetFilterStatus")?.value || "ALL";
+  const container = $("budgetItemList");
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  let filtered = state.budget.items.filter(item => {
+    const matchesSearch = item.title.toLowerCase().includes(searchTerm) || item.category.toLowerCase().includes(searchTerm);
+    const isPaid = item.paidAmount >= item.estCost && item.estCost > 0;
+    const isPartial = item.paidAmount > 0 && item.paidAmount < item.estCost;
+    const isUnpaid = item.paidAmount === 0;
+
+    if (filterStatus === "PAID") return matchesSearch && isPaid;
+    if (filterStatus === "PARTIAL") return matchesSearch && isPartial;
+    if (filterStatus === "UNPAID") return matchesSearch && isUnpaid;
+    return matchesSearch;
+  });
+
+  $("budgetListCount").textContent = filtered.length;
+  let totalEstSum = 0, totalPaidSum = 0;
+  state.budget.items.forEach(i => { totalEstSum += i.estCost; totalPaidSum += i.paidAmount; });
+  $("budgetTotalEst").textContent = fmt(totalEstSum);
+  $("budgetTotalPaid").textContent = fmt(totalPaidSum);
+
+  if (!filtered.length) {
+    container.innerHTML = `<div class="empty muted">No budget line items match your filter criteria.</div>`;
+    return;
+  }
+
+  filtered.forEach(item => {
+    const pct = item.estCost > 0 ? Math.min(100, Math.round((item.paidAmount / item.estCost) * 100)) : 0;
+    const isPaid = item.paidAmount >= item.estCost && item.estCost > 0;
+    const isPartial = item.paidAmount > 0 && !isPaid;
+
+    const el = document.createElement("div");
+    el.className = "item-card";
+    el.innerHTML = `
+      <div class="item-card-header">
+        <div>
+          <span class="eyebrow">${item.category}</span>
+          <h3 style="margin:2px 0;">${item.title}</h3>
+          ${item.dueDate ? `<div class="tiny muted">📅 Due: ${item.dueDate}</div>` : ''}
+        </div>
+        <span class="badge ${isPaid ? 'paid' : isPartial ? 'partial' : 'unpaid'}">
+          ${isPaid ? 'Paid' : isPartial ? 'Partial' : 'Unpaid'}
+        </span>
+      </div>
+      <div class="meter ${isPaid ? 'success' : ''}"><span style="width:${pct}%;"></span></div>
+      <div class="statrow">
+        <span>Paid: <strong>${fmt(item.paidAmount)}</strong> of ${fmt(item.estCost)} (${pct}%)</span>
+        <span>Remaining: <strong class="${isPaid ? 'green' : 'red'}">${fmt(item.estCost - item.paidAmount)}</strong></span>
+      </div>
+      ${item.notes ? `<div class="tiny muted" style="margin-top:6px;">📝 ${item.notes}</div>` : ''}
+      <div class="action-row">
+        <button style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="quickAdjustPayment('${item.id}', 50)">+50% Paid</button>
+        <button class="secondary" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="quickAdjustPayment('${item.id}', 100)">Mark Fully Paid</button>
+        <button class="secondary" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="editBudgetItem('${item.id}')">Edit</button>
+        <button class="danger" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="deleteBudgetItem('${item.id}')">Delete</button>
+      </div>
+    `;
+    container.appendChild(el);
+  });
+}
+
+function renderMealTab() {
+  const container = $("mealList");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const totalCost = state.meals.items.reduce((s, i) => s + (i.price * i.count), 0);
+  const totalItems = state.meals.items.length;
+  const totalGuests = state.guests.filter(g => g.rsvp === "Attending").reduce((s, g) => s + 1 + g.plusOne, 0);
+
+  $("mealGrandTotal").textContent = fmt(totalCost);
+  $("mealSubDetails").textContent = `${totalItems} menu selections for ~${totalGuests} confirmed attending guests`;
+
+  if (!state.meals.items.length) {
+    container.innerHTML = `<div class="empty muted">No menu selections or catering packages added.</div>`;
+    return;
+  }
+
+  state.meals.items.forEach(item => {
+    const subtotal = item.price * item.count;
+    const card = document.createElement("div");
+    card.className = "item-card";
+    card.innerHTML = `
+      <div class="item-card-header">
+        <div>
+          <span class="eyebrow">${item.course}</span>
+          <h3 style="margin:2px 0;">${item.name}</h3>
+        </div>
+        <span class="badge ${item.status === 'Approved' ? 'paid' : 'partial'}">${item.status}</span>
+      </div>
+      <div class="statrow">
+        <span>Unit Price: <strong>${fmt(item.price)}</strong> × ${item.count} Guests</span>
+        <span>Subtotal: <strong class="yellow">${fmt(subtotal)}</strong></span>
+      </div>
+      ${item.dietary ? `<div class="tiny cyan" style="margin-top:4px;">🥗 ${item.dietary}</div>` : ''}
+      ${item.notes ? `<div class="tiny muted" style="margin-top:4px;">📝 ${item.notes}</div>` : ''}
+      <div class="action-row" style="margin-top:8px;">
+        <button class="danger" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="deleteMealItem('${item.id}')">Delete</button>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function renderGuestsAndTimeline() {
+  // Guest List
+  const guestContainer = $("guestList");
+  if (guestContainer) {
+    guestContainer.innerHTML = "";
+    const attending = state.guests.filter(g => g.rsvp === "Attending").length;
+    const pending = state.guests.filter(g => g.rsvp === "Pending").length;
+    const declined = state.guests.filter(g => g.rsvp === "Declined").length;
+
+    $("guestAttendingCount").textContent = attending;
+    $("guestPendingCount").textContent = pending;
+    $("guestDeclinedCount").textContent = declined;
+
+    if (!state.guests.length) {
+      guestContainer.innerHTML = `<div class="empty muted">No guests added yet.</div>`;
+    } else {
+      state.guests.forEach(g => {
+        const item = document.createElement("div");
+        item.className = "statrow";
+        item.innerHTML = `
+          <div>
+            <strong>${g.name}</strong> <span class="tiny muted">(${g.side})</span>
+            ${g.plusOne > 0 ? `<div class="tiny cyan">+${g.plusOne} Plus-One(s)</div>` : ''}
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="badge ${g.rsvp === 'Attending' ? 'paid' : g.rsvp === 'Pending' ? 'partial' : 'unpaid'}">${g.rsvp}</span>
+            <button class="danger" style="padding:2px 6px; min-height:26px; font-size:10px;" onclick="deleteGuest('${g.id}')">✕</button>
+          </div>
+        `;
+        guestContainer.appendChild(item);
+      });
+    }
+  }
+
+  // Timeline
+  const timelineContainer = $("timelineList");
+  if (timelineContainer) {
+    timelineContainer.innerHTML = "";
+    if (!state.timeline.length) {
+      timelineContainer.innerHTML = `<div class="empty muted">No timeline events scheduled.</div>`;
+    } else {
+      state.timeline.forEach(t => {
+        const row = document.createElement("div");
+        row.className = "item-card";
+        row.style.padding = "10px";
+        row.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTimelineCompleted('${t.id}')" style="width:20px; min-height:20px; cursor:pointer;">
+              <div>
+                <strong style="${t.completed ? 'text-decoration:line-through; opacity:0.5;' : ''}">${t.time} — ${t.title}</strong>
+                <div class="tiny muted">Owner: ${t.owner || 'N/A'}</div>
+              </div>
+            </div>
+            <button class="danger" style="padding:2px 6px; min-height:26px; font-size:10px;" onclick="deleteTimelineItem('${t.id}')">✕</button>
+          </div>
+        `;
+        timelineContainer.appendChild(row);
+      });
+    }
+  }
+}
+
+// Window Event Listeners & Bootstrapping
+window.addEventListener("DOMContentLoaded", () => {
+  loadState();
+  render();
+  setInterval(updateCountdown, 30000);
+});
+
+window.addEventListener("resize", () => {
+  renderDonutChart();
+  renderCategoryChart();
+});
+
 })();
 </script>
 </body>
