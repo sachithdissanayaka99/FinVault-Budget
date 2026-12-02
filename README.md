@@ -1,2 +1,1 @@
-# trip-tracker
-trip-tracker
+# Budget Planner 
