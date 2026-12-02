@@ -3,389 +3,901 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FinVault — Personal Budget & Wealth Suite</title>
+  <title>Financial Ledger & Resource Planner</title>
+  <!-- SheetJS for .xlsx persistence & jsPDF + AutoTable for PDF Statements -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
     :root {
-      --primary: #0f3d3e;
-      --primary-light: #16595b;
-      --accent: #0d9488;
-      --accent-soft: #ccfbf1;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --success: #15803d;
-      --success-bg: #dcfce7;
-      --warn: #b45309;
-      --warn-bg: #fef3c7;
-      --danger: #b91c1c;
-      --danger-bg: #fee2e2;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
-      --radius: 14px;
+      --obsidian: #0f172a;
+      --slate-900: #1e293b;
+      --slate-700: #334155;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --white: #ffffff;
+      --teal-700: #0f766e;
+      --teal-600: #0d9488;
+      --teal-50: #f0fdfa;
+      --emerald-700: #15803d;
+      --emerald-50: #dcfce7;
+      --amber-700: #b45309;
+      --amber-50: #fef3c7;
+      --red-700: #b91c1c;
+      --red-50: #fee2e2;
+      --radius: 12px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
     }
 
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
-
-    /* Top App Header */
-    .topbar {
-      position: sticky; top: 0; z-index: 40;
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-      color: #fff; padding: 0.85rem 1rem;
-      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
-    .brand { display: flex; align-items: center; gap: 0.6rem; }
-    .brand-icon {
-      width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,0.15);
-      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem;
-    }
-    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
-    .brand small { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; opacity: 0.88; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; display: inline-block; }
-    .dot.ok { background: #34d399; }
-    .dot.err { background: #f87171; }
 
-    .top-actions { display: flex; gap: 0.4rem; }
-    .icon-btn {
-      background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 10px; padding: 0.45rem 0.65rem; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    body {
+      margin: 0;
+      background: var(--slate-100);
+      color: var(--obsidian);
+      font-variant-numeric: tabular-nums;
     }
-    .icon-btn:active { transform: scale(0.97); }
 
-    /* Container */
-    .container { max-width: 980px; margin: 0 auto; padding: 0.85rem; }
+    .hidden { display: none !important; }
 
-    /* Toast / Sync Strip */
-    .sync-strip {
-      background: #fff; border: 1px solid var(--border); border-radius: 10px;
-      padding: 0.55rem 0.85rem; margin-bottom: 0.85rem; font-size: 0.8rem;
-      display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
-      box-shadow: var(--shadow);
+    /* ==================== AUTHENTICATION SCREEN ==================== */
+    .auth-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      background: linear-gradient(160deg, var(--obsidian) 0%, var(--slate-900) 100%);
     }
-    .sync-strip.err { background: var(--danger-bg); color: var(--danger); border-color: #fecaca; }
 
-    /* Bottom Mobile Navigation */
-    .bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
-      background: #fff; border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(5, 1fr);
-      padding: 0.35rem 0.25rem env(safe-area-inset-bottom, 0.4rem);
-      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--white);
+      border-radius: 16px;
+      padding: 1.75rem 1.5rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
     }
-    .nav-item {
-      background: none; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px; padding: 0.35rem 0.2rem; font-size: 0.68rem; font-weight: 600; cursor: pointer;
+
+    .auth-logo-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1.25rem;
+    }
+
+    .emblem {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: var(--obsidian);
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .emblem.sm {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--slate-100);
+      padding: 4px;
       border-radius: 10px;
+      margin-bottom: 1.25rem;
     }
-    .nav-item span.ico { font-size: 1.15rem; line-height: 1.2; }
-    .nav-item.active { color: var(--primary); background: #f0fdfa; }
+
+    .auth-tab {
+      border: none;
+      background: transparent;
+      padding: 0.55rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--slate-500);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .auth-tab.active {
+      background: var(--white);
+      color: var(--obsidian);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .auth-msg {
+      padding: 0.65rem 0.8rem;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      margin-bottom: 1rem;
+      line-height: 1.4;
+    }
+    .auth-msg.err { background: var(--red-50); color: var(--red-700); border: 1px solid #fecaca; }
+    .auth-msg.ok { background: var(--emerald-50); color: var(--emerald-700); border: 1px solid #bbf7d0; }
+    .auth-msg.warn { background: var(--amber-50); color: var(--amber-700); border: 1px solid #fde68a; }
+
+    /* ==================== TOPBAR & HAMBURGER ==================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--obsidian);
+      color: var(--white);
+      padding: 0.7rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hamburger-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .hamburger-btn:active { background: rgba(255, 255, 255, 0.16); }
+
+    /* ==================== DRAWER MENU ==================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 90;
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer-panel {
+      width: 290px;
+      max-width: 85vw;
+      background: var(--white);
+      height: 100%;
+      padding: 1.25rem 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.18);
+      animation: slideLeft 0.18s ease;
+    }
+    @keyframes slideLeft { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .drawer-group-lbl {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-400);
+      margin: 0.75rem 0 0.45rem 0.5rem;
+    }
+
+    .drawer-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      padding: 0.7rem 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--slate-900);
+      cursor: pointer;
+      text-align: left;
+    }
+    .drawer-item:hover { background: var(--slate-100); }
+    .drawer-item.danger { color: var(--red-700); }
+    .drawer-item.danger:hover { background: var(--red-50); }
+
+    /* ==================== LAYOUT & NAVIGATION ==================== */
+    .app-body { padding-bottom: 82px; }
+    .admin-body { padding-bottom: 2rem; }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0.9rem;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: var(--white);
+      border-top: 1px solid var(--slate-200);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 0.35rem 0.25rem env(safe-area-inset-bottom, 0.4rem);
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--slate-500);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 0.4rem 0.2rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 9px;
+    }
+    .nav-item.active {
+      color: var(--teal-700);
+      background: var(--teal-50);
+    }
 
     .view { display: none; }
-    .view.active { display: block; animation: fadeIn 0.18s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .view.active { display: block; animation: fadeIn 0.16s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* KPI Grid */
+    /* ==================== KPI CARDS ==================== */
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; margin-bottom: 0.9rem;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 0.9rem;
     }
     @media (min-width: 680px) {
       .kpi-grid { grid-template-columns: repeat(4, 1fr); }
     }
+
     .kpi {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 0.85rem; box-shadow: var(--shadow); position: relative; overflow: hidden;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      padding: 0.85rem;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
     }
-    .kpi::after {
-      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent);
+    .kpi::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3.5px;
+      background: var(--teal-600);
     }
-    .kpi.warn::after { background: #f59e0b; }
-    .kpi.danger::after { background: #ef4444; }
-    .kpi .lbl { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
-    .kpi .val { font-size: 1.15rem; font-weight: 800; color: var(--text); margin-top: 0.25rem; word-break: break-word; }
-    .kpi .sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+    .kpi.warn::before { background: #d97706; }
+    .kpi.danger::before { background: #dc2626; }
+    .kpi .lbl {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi .val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--obsidian);
+      margin-top: 0.25rem;
+      word-break: break-word;
+    }
+    .kpi .sub {
+      font-size: 0.72rem;
+      color: var(--slate-500);
+      margin-top: 0.2rem;
+    }
 
-    /* Cards & Section Headers */
+    /* ==================== CARDS, FORMS & BUTTONS ==================== */
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 1rem; margin-bottom: 0.9rem; box-shadow: var(--shadow);
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-bottom: 0.9rem;
+      box-shadow: var(--shadow-sm);
     }
-    .card-hdr {
-      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-      margin-bottom: 0.85rem; flex-wrap: wrap;
-    }
-    .card-hdr h2 { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--primary); }
 
-    /* Controls & Inputs */
+    .card-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+      flex-wrap: wrap;
+    }
+    .card-hdr h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--obsidian);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
     .btn {
-      background: var(--primary); color: #fff; border: none; border-radius: 10px;
-      padding: 0.55rem 0.9rem; font-size: 0.83rem; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      background: var(--obsidian);
+      color: var(--white);
+      border: none;
+      border-radius: 9px;
+      padding: 0.58rem 0.9rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     .btn:active { transform: scale(0.98); }
-    .btn-accent { background: var(--accent); }
-    .btn-success { background: var(--success); }
-    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
-    .btn-danger { background: var(--danger-bg); color: var(--danger); }
-    .btn-warn { background: var(--warn-bg); color: var(--warn); }
-    .btn-xs { padding: 0.32rem 0.55rem; font-size: 0.74rem; border-radius: 7px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-accent { background: var(--teal-700); }
+    .btn-success { background: var(--emerald-700); }
+    .btn-outline { background: var(--white); color: var(--slate-900); border: 1px solid var(--slate-200); }
+    .btn-danger { background: var(--red-50); color: var(--red-700); }
+    .btn-warn { background: var(--amber-50); color: var(--amber-700); }
+    .btn-xs { padding: 0.34rem 0.58rem; font-size: 0.74rem; border-radius: 7px; }
 
-    .form-grid { display: grid; grid-template-columns: 1fr; gap: 0.65rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.7rem;
+    }
     @media (min-width: 640px) {
       .form-grid { grid-template-columns: repeat(2, 1fr); }
     }
-    .field label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+
+    .field { margin-bottom: 0.7rem; }
+    .form-grid .field { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--slate-700);
+      margin-bottom: 0.28rem;
+    }
+
     input, select, textarea {
-      width: 100%; padding: 0.58rem 0.7rem; border: 1px solid var(--border); border-radius: 10px;
-      font-size: 0.9rem; background: #fff; color: var(--text);
+      width: 100%;
+      padding: 0.6rem 0.72rem;
+      border: 1px solid var(--slate-200);
+      border-radius: 9px;
+      font-size: 0.88rem;
+      background: var(--white);
+      color: var(--obsidian);
     }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,148,136,0.12); }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--teal-600);
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+    }
 
-    /* Month Bar */
     .month-bar {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 0.7rem 0.9rem; margin-bottom: 0.9rem; display: flex; align-items: center;
-      justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; box-shadow: var(--shadow);
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      padding: 0.65rem 0.9rem;
+      margin-bottom: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
     }
-    .month-bar input[type="month"] { width: auto; font-weight: 700; color: var(--primary); }
+    .month-bar input[type="month"] {
+      width: auto;
+      font-weight: 700;
+      color: var(--obsidian);
+      padding: 0.42rem 0.6rem;
+    }
 
-    /* Progress Bar */
-    .pbar { background: #e2e8f0; border-radius: 999px; height: 8px; width: 100%; overflow: hidden; margin-top: 6px; }
-    .pfill { background: var(--accent); height: 100%; border-radius: 999px; transition: width 0.25s ease; }
-    .pfill.over { background: #ef4444; }
+    .pbar {
+      background: var(--slate-200);
+      border-radius: 999px;
+      height: 7px;
+      width: 100%;
+      overflow: hidden;
+      margin-top: 7px;
+    }
+    .pfill {
+      background: var(--teal-600);
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .pfill.over { background: #dc2626; }
     .pfill.done { background: #16a34a; }
 
-    /* Badges */
     .badge {
-      padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
-      display: inline-block; white-space: nowrap;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      display: inline-block;
+      white-space: nowrap;
     }
-    .b-green { background: var(--success-bg); color: var(--success); }
-    .b-yellow { background: var(--warn-bg); color: var(--warn); }
-    .b-red { background: var(--danger-bg); color: var(--danger); }
-    .b-teal { background: var(--accent-soft); color: var(--primary); }
+    .b-green { background: var(--emerald-50); color: var(--emerald-700); }
+    .b-yellow { background: var(--amber-50); color: var(--amber-700); }
+    .b-red { background: var(--red-50); color: var(--red-700); }
+    .b-teal { background: var(--teal-50); color: var(--teal-700); }
 
-    /* Tables */
-    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -0.25rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
-    th { background: #f8fafc; color: var(--muted); font-weight: 700; font-size: 0.73rem; text-transform: uppercase; white-space: nowrap; }
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -0.2rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+    }
+    th, td {
+      padding: 0.62rem 0.5rem;
+      border-bottom: 1px solid var(--slate-200);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: var(--slate-50);
+      color: var(--slate-500);
+      font-weight: 700;
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
     tr:last-child td { border-bottom: none; }
-    .actions-cell { display: flex; gap: 0.3rem; flex-wrap: nowrap; }
+    .actions-cell { display: flex; gap: 0.32rem; flex-wrap: nowrap; }
 
-    /* Occasion & Loan Cards */
     .item-box {
-      border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem; margin-bottom: 0.75rem;
-      background: #fcfdfd;
+      border: 1px solid var(--slate-200);
+      border-radius: 11px;
+      padding: 0.85rem;
+      margin-bottom: 0.75rem;
+      background: var(--slate-50);
     }
-    .item-box-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; }
-    .item-title { font-weight: 700; font-size: 0.95rem; color: var(--text); }
-    .item-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .item-box-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .item-title { font-weight: 700; font-size: 0.92rem; color: var(--obsidian); }
+    .item-meta { font-size: 0.77rem; color: var(--slate-500); margin-top: 3px; }
 
-    /* Slide-Up Modal (Mobile Friendly) */
+    /* ==================== SLIDE-UP MODAL ==================== */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 100;
-      display: none; align-items: flex-end; justify-content: center;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
     }
     @media (min-width: 640px) {
       .modal-backdrop { align-items: center; padding: 1rem; }
     }
     .modal-backdrop.open { display: flex; }
+
     .modal-sheet {
-      background: #fff; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
-      border-radius: 20px 20px 0 0; padding: 1.15rem; box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
-      animation: slideUp 0.2s ease;
+      background: var(--white);
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 18px 18px 0 0;
+      padding: 1.2rem;
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22);
+      animation: slideUp 0.18s ease;
     }
     @media (min-width: 640px) {
-      .modal-sheet { border-radius: 16px; }
+      .modal-sheet { border-radius: 14px; }
     }
-    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-    .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; }
-    .modal-hdr h3 { margin: 0; font-size: 1.05rem; color: var(--primary); }
-    .close-x { background: #f1f5f9; border: none; width: 30px; height: 30px; border-radius: 50%; font-weight: 700; cursor: pointer; }
+    @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-    .empty-state { text-align: center; padding: 1.5rem 0.5rem; color: var(--muted); font-size: 0.85rem; }
+    .modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.95rem;
+    }
+    .modal-hdr h3 { margin: 0; font-size: 1rem; color: var(--obsidian); }
+    .close-x {
+      background: var(--slate-100);
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--slate-700);
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 1.4rem 0.5rem;
+      color: var(--slate-500);
+      font-size: 0.82rem;
+    }
+
+    /* Subtle action toast */
+    .toast {
+      position: fixed;
+      bottom: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--obsidian);
+      color: var(--white);
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      z-index: 120;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
 
-<!-- TOP HEADER -->
-<header class="topbar">
-  <div class="brand">
-    <div class="brand-icon">F</div>
-    <div>
-      <h1>FinVault Budget</h1>
-      <small><span class="dot" id="connDot"></span><span id="connLabel">Connecting...</span></small>
+<!-- ==================== 1. AUTHENTICATION GATE (ONLY VIEW ON LOAD) ==================== -->
+<div id="authScreen" class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-logo-wrap">
+      <div class="emblem" aria-label="Workspace Emblem">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+      </div>
     </div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLoginBtn" onclick="switchAuthMode('login')">Sign In</button>
+      <button class="auth-tab" id="tabRegBtn" onclick="switchAuthMode('register')">Register</button>
+    </div>
+
+    <div id="authFeedback" class="auth-msg hidden"></div>
+
+    <!-- SIGN IN FORM -->
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="field">
+        <label for="loginUser">Username</label>
+        <input type="text" id="loginUser" autocomplete="username" placeholder="Enter username" oninput="onUsernameInput(this.value)" required />
+      </div>
+      <div class="field">
+        <label for="loginPass" id="loginPassLabel">Password</label>
+        <input type="password" id="loginPass" autocomplete="current-password" placeholder="Enter password" required />
+      </div>
+      <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%; margin-top:0.4rem;">Sign In</button>
+    </form>
+
+    <!-- REGISTRATION FORM -->
+    <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+      <div class="field">
+        <label for="regName">Full Name</label>
+        <input type="text" id="regName" autocomplete="name" placeholder="Enter full name" required />
+      </div>
+      <div class="field">
+        <label for="regUser">Username</label>
+        <input type="text" id="regUser" autocomplete="username" placeholder="Choose a username" required />
+      </div>
+      <div class="field">
+        <label for="regPass">Password</label>
+        <input type="password" id="regPass" autocomplete="new-password" placeholder="Create password" required />
+      </div>
+      <div class="field hidden" id="regDeviceKeyWrap">
+        <label for="regDeviceKey">Workspace Access Key</label>
+        <input type="password" id="regDeviceKey" placeholder="Required once on uninitialized device" />
+      </div>
+      <button type="submit" class="btn btn-accent" id="regSubmitBtn" style="width:100%; margin-top:0.4rem;">Submit Registration</button>
+    </form>
   </div>
-  <div class="top-actions">
-    <button class="icon-btn" onclick="loadDatabase()">↻ Sync</button>
-    <button class="icon-btn" onclick="downloadExcel()">⬇ .xlsx</button>
-    <button class="icon-btn" onclick="openTokenModal()">⚙ Setup</button>
-  </div>
-</header>
-
-<div class="container">
-  <div class="sync-strip" id="statusStrip">
-    <span id="statusText">Initializing workspace...</span>
-    <span id="repoBadge" style="font-weight:700; color:var(--primary);"></span>
-  </div>
-
-  <!-- ==================== 1. OVERVIEW TAB ==================== -->
-  <section id="view-overview" class="view active">
-    <div class="kpi-grid" id="ovKpis"></div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <h2>📅 Upcoming Monthly Loan Installments</h2>
-        <button class="btn btn-xs btn-outline" onclick="goTab('loans')">Manage Loans →</button>
-      </div>
-      <div id="ovLoansList"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <h2>🎯 Active Occasion Budgets</h2>
-        <button class="btn btn-xs btn-outline" onclick="goTab('occasions')">Manage Occasions →</button>
-      </div>
-      <div id="ovOccasionsList"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <h2>📊 Recent Monthly History</h2>
-        <button class="btn btn-xs btn-outline" onclick="goTab('salary')">Salary & History →</button>
-      </div>
-      <div class="table-wrap" id="ovHistoryTable"></div>
-    </div>
-  </section>
-
-  <!-- ==================== 2. SALARY & ALLOCATIONS TAB ==================== -->
-  <section id="view-salary" class="view">
-    <div class="month-bar">
-      <div style="display:flex; align-items:center; gap:0.5rem;">
-        <strong style="font-size:0.85rem;">Active Month:</strong>
-        <input type="month" id="activeMonth" onchange="renderSalaryView()" />
-      </div>
-      <button class="btn btn-success btn-xs" onclick="openCloseMonthModal()">✓ Save Month to History</button>
-    </div>
-
-    <div class="kpi-grid" id="salKpis"></div>
-
-    <!-- Multiple Salaries Card -->
-    <div class="card">
-      <div class="card-hdr">
-        <h2>💵 Salary & Income Sources</h2>
-        <button class="btn btn-xs" onclick="openSalaryModal()">+ Add Salary / Income</button>
-      </div>
-      <div class="table-wrap" id="salariesTable"></div>
-    </div>
-
-    <!-- Contributions / Allocations Card -->
-    <div class="card">
-      <div class="card-hdr">
-        <h2>🧩 Salary Contributions (Bills, Savings & Tasks)</h2>
-        <button class="btn btn-xs btn-accent" onclick="openAllocModal()">+ Add Contribution</button>
-      </div>
-      <div class="table-wrap" id="allocTable"></div>
-    </div>
-
-    <!-- All-Months History Table -->
-    <div class="card">
-      <div class="card-hdr">
-        <h2>📜 Monthly Achievement History</h2>
-        <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal()">+ Archive Current Month</button>
-      </div>
-      <div class="table-wrap" id="historyTable"></div>
-    </div>
-  </section>
-
-  <!-- ==================== 3. OCCASION EXPENSE PLANNER TAB ==================== -->
-  <section id="view-occasions" class="view">
-    <div class="kpi-grid" id="occKpis"></div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <h2>🎉 Occasions & Planned Budgets</h2>
-        <button class="btn btn-xs" onclick="openOccasionModal()">+ New Occasion</button>
-      </div>
-      <div id="occasionsContainer"></div>
-    </div>
-  </section>
-
-  <!-- ==================== 4. LOANS & INSTALLMENTS TAB ==================== -->
-  <section id="view-loans" class="view">
-    <div class="kpi-grid" id="loanKpis"></div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <h2>🏦 Loan Accounts & Monthly Installments</h2>
-        <button class="btn btn-xs" onclick="openLoanModal()">+ Setup New Loan</button>
-      </div>
-      <div id="loansContainer"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-hdr">
-        <h2>🧾 Installment Payment Ledger</h2>
-      </div>
-      <div class="table-wrap" id="loanPaymentsTable"></div>
-    </div>
-  </section>
-
-  <!-- ==================== 5. CUSTOM MODULES TAB ==================== -->
-  <section id="view-custom" class="view">
-    <div class="card">
-      <div class="card-hdr">
-        <h2>🛠️ Custom Management Modules</h2>
-        <button class="btn btn-xs" onclick="openNewModuleModal()">+ Create New Module</button>
-      </div>
-      <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
-        Create custom trackers (e.g., Investments, Subscriptions, Vehicle Log) with your own column names. Each module saves as its own sheet in <strong>budget_database.xlsx</strong>.
-      </p>
-      <div id="customModulesSelector" style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-top:0.6rem;"></div>
-    </div>
-
-    <div id="activeCustomModuleArea"></div>
-  </section>
 </div>
 
-<!-- BOTTOM NAVIGATION BAR -->
-<nav class="bottom-nav">
-  <button class="nav-item active" data-tab="overview" onclick="goTab('overview')">
-    <span class="ico">📊</span><span>Overview</span>
-  </button>
-  <button class="nav-item" data-tab="salary" onclick="goTab('salary')">
-    <span class="ico">💰</span><span>Salary</span>
-  </button>
-  <button class="nav-item" data-tab="occasions" onclick="goTab('occasions')">
-    <span class="ico">🎉</span><span>Occasions</span>
-  </button>
-  <button class="nav-item" data-tab="loans" onclick="goTab('loans')">
-    <span class="ico">🏦</span><span>Loans</span>
-  </button>
-  <button class="nav-item" data-tab="custom" onclick="goTab('custom')">
-    <span class="ico">➕</span><span>Custom</span>
-  </button>
-</nav>
+<!-- ==================== 2. ADMINISTRATOR PORTAL (USER MANAGEMENT ONLY) ==================== -->
+<div id="adminApp" class="hidden admin-body">
+  <header class="topbar">
+    <div class="emblem sm" aria-label="Workspace Emblem">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+        <polyline points="2 17 12 22 22 17"></polyline>
+        <polyline points="2 12 12 17 22 12"></polyline>
+      </svg>
+    </div>
+    <button class="hamburger-btn" onclick="openDrawer('admin')" aria-label="Menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+  </header>
+
+  <div class="container">
+    <div class="kpi-grid" id="adminKpis"></div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <h2>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          Pending Registration Approvals
+        </h2>
+      </div>
+      <div class="table-wrap" id="pendingUsersTable"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <h2>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          Registered Users Directory
+        </h2>
+      </div>
+      <div class="table-wrap" id="allUsersTable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 3. STANDARD USER BUDGET WORKSPACE ==================== -->
+<div id="userApp" class="hidden app-body">
+  <header class="topbar">
+    <div class="emblem sm" aria-label="Workspace Emblem">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+        <polyline points="2 17 12 22 22 17"></polyline>
+        <polyline points="2 12 12 17 22 12"></polyline>
+      </svg>
+    </div>
+    <button class="hamburger-btn" onclick="openDrawer('user')" aria-label="Menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+  </header>
+
+  <div class="container">
+    <!-- OVERVIEW TAB -->
+    <section id="view-overview" class="view active">
+      <div class="kpi-grid" id="ovKpis"></div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            Upcoming Loan Installments
+          </h2>
+          <button class="btn btn-xs btn-outline" onclick="goTab('loans')">Manage</button>
+        </div>
+        <div id="ovLoansList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            Active Occasion Budgets
+          </h2>
+          <button class="btn btn-xs btn-outline" onclick="goTab('occasions')">Manage</button>
+        </div>
+        <div id="ovOccasionsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            Monthly Achievement Log
+          </h2>
+          <button class="btn btn-xs btn-outline" onclick="goTab('salary')">View All</button>
+        </div>
+        <div class="table-wrap" id="ovHistoryTable"></div>
+      </div>
+    </section>
+
+    <!-- SALARY & ALLOCATIONS TAB -->
+    <section id="view-salary" class="view">
+      <div class="month-bar">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <span style="font-size:0.8rem; font-weight:700; color:var(--slate-700);">Period</span>
+          <input type="month" id="activeMonth" onchange="renderSalaryView()" />
+        </div>
+        <button class="btn btn-success btn-xs" onclick="openCloseMonthModal()">Archive Month</button>
+      </div>
+
+      <div class="kpi-grid" id="salKpis"></div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Salary & Income Sources</h2>
+          <button class="btn btn-xs" onclick="openSalaryModal()">Add Income</button>
+        </div>
+        <div class="table-wrap" id="salariesTable"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Allocations & Contributions</h2>
+          <button class="btn btn-xs btn-accent" onclick="openAllocModal()">Add Contribution</button>
+        </div>
+        <div class="table-wrap" id="allocTable"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Monthly History</h2>
+          <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal()">Save Snapshot</button>
+        </div>
+        <div class="table-wrap" id="historyTable"></div>
+      </div>
+    </section>
+
+    <!-- OCCASION EXPENSE PLANNER TAB -->
+    <section id="view-occasions" class="view">
+      <div class="kpi-grid" id="occKpis"></div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Occasion & Trip Budgets</h2>
+          <button class="btn btn-xs" onclick="openOccasionModal()">New Occasion</button>
+        </div>
+        <div id="occasionsContainer"></div>
+      </div>
+    </section>
+
+    <!-- LOANS & INSTALLMENTS TAB -->
+    <section id="view-loans" class="view">
+      <div class="kpi-grid" id="loanKpis"></div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Loan Facilities & Installments</h2>
+          <button class="btn btn-xs" onclick="openLoanModal()">New Loan</button>
+        </div>
+        <div id="loansContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Installment Payment Ledger</h2>
+        </div>
+        <div class="table-wrap" id="loanPaymentsTable"></div>
+      </div>
+    </section>
+
+    <!-- CUSTOM MODULES TAB -->
+    <section id="view-custom" class="view">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Custom Ledgers</h2>
+          <button class="btn btn-xs" onclick="openNewModuleModal()">New Module</button>
+        </div>
+        <div id="customModulesSelector" style="display:flex; gap:0.45rem; flex-wrap:wrap;"></div>
+      </div>
+      <div id="activeCustomModuleArea"></div>
+    </section>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="overview" onclick="goTab('overview')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+      <span>Overview</span>
+    </button>
+    <button class="nav-item" data-tab="salary" onclick="goTab('salary')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+      <span>Salary</span>
+    </button>
+    <button class="nav-item" data-tab="occasions" onclick="goTab('occasions')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+      <span>Occasions</span>
+    </button>
+    <button class="nav-item" data-tab="loans" onclick="goTab('loans')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+      <span>Loans</span>
+    </button>
+    <button class="nav-item" data-tab="custom" onclick="goTab('custom')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      <span>Modules</span>
+    </button>
+  </nav>
+</div>
+
+<!-- SLIDE-OVER HAMBURGER DRAWER -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="if(event.target===this) closeDrawer()">
+  <div class="drawer-panel">
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:0.75rem; border-bottom:1px solid var(--slate-200);">
+        <span style="font-size:0.84rem; font-weight:700; color:var(--obsidian);" id="drawerUserLabel">Account</span>
+        <button class="close-x" onclick="closeDrawer()" aria-label="Close Menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div id="drawerPdfSection">
+        <div class="drawer-group-lbl">PDF Statements</div>
+        <button class="drawer-item" onclick="exportPdf('monthly')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          Monthly Statement (PDF)
+        </button>
+        <button class="drawer-item" onclick="exportPdf('occasions')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          Trip & Occasion Plan (PDF)
+        </button>
+        <button class="drawer-item" onclick="exportPdf('loans')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          Loan Statement (PDF)
+        </button>
+        <button class="drawer-item" onclick="exportPdf('summary')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Full Executive Summary (PDF)
+        </button>
+      </div>
+    </div>
+
+    <div style="border-top:1px solid var(--slate-200); padding-top:0.65rem;">
+      <button class="drawer-item danger" onclick="logout()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        Sign Out
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- REUSABLE SLIDE-UP MODAL -->
 <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
   <div class="modal-sheet">
     <div class="modal-hdr">
-      <h3 id="modalTitle">Modal</h3>
-      <button class="close-x" onclick="closeModal()">✕</button>
+      <h3 id="modalTitle">Edit</h3>
+      <button class="close-x" onclick="closeModal()" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
     </div>
     <div id="modalBody"></div>
   </div>
 </div>
 
+<div class="toast" id="toastBox"></div>
+
 <script>
   // =========================================================================
-  // 1. GITHUB REPO AUTO-DETECTION & STATE
+  // 1. REPOSITORY CONTEXT & IN-MEMORY STATE
   // =========================================================================
   const hostParts = window.location.hostname.split(".");
   const pathParts = window.location.pathname.split("/").filter(Boolean);
@@ -394,12 +906,13 @@
   const FILE_PATH = "budget_database.xlsx";
   const API_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}`;
 
-  document.getElementById("repoBadge").textContent = `${OWNER}/${REPO}`;
-
   let fileSha = null;
+  let activePat = "";
+  let currentSession = null; // { role: 'admin' | 'user', username, fullName }
   let selectedCustomModId = null;
 
   let db = {
+    users: [],           // { User_ID, Full_Name, Username, Password_Hash, Status, Vault_Token, Created_At }
     salaries: [],        // { ID, Month, Source_Name, Amount, Date, Notes }
     allocations: [],     // { ID, Month, Category_Name, Bucket_Type, Allocated_Amount, Actual_Used, Status, Notes }
     monthlyHistory: [],  // { ID, Month, Total_Salary, Total_Allocated, Total_Expenses, Savings_Achieved, Goal_Status, Saved_On, Notes }
@@ -410,13 +923,12 @@
     customModules: []    // { Module_ID, Module_Name, Columns: [...], Rows: [...] }
   };
 
-  // Current YYYY-MM default
   const now = new Date();
   const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   document.getElementById("activeMonth").value = currentYM;
 
   // =========================================================================
-  // 2. HELPERS (SECURITY, FORMATTING, MODAL, NAVIGATION)
+  // 2. CRYPTOGRAPHY & UTILITIES (SHA-256 + AES-GCM VAULT)
   // =========================================================================
   function esc(str) {
     return String(str ?? "").replace(/[&<>"']/g, m => ({
@@ -444,67 +956,56 @@
     return d.toISOString().slice(0, 10);
   }
 
-  function setStatus(msg, state = "ok") {
-    const strip = document.getElementById("statusStrip");
-    const txt = document.getElementById("statusText");
-    const dot = document.getElementById("connDot");
-    const lbl = document.getElementById("connLabel");
-    txt.textContent = msg;
-    strip.classList.toggle("err", state === "err");
-    dot.className = "dot " + (state === "ok" ? "ok" : state === "err" ? "err" : "");
-    lbl.textContent = state === "ok" ? "Synced with Excel" : state === "err" ? "Attention Needed" : "Syncing...";
+  function showToast(msg) {
+    const el = document.getElementById("toastBox");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
   }
 
-  function goTab(tabName) {
-    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
-    document.getElementById(`view-${tabName}`).classList.add("active");
-    document.querySelector(`.nav-item[data-tab="${tabName}"]`).classList.add("active");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
-  function openModal(title, html) {
-    document.getElementById("modalTitle").textContent = title;
-    document.getElementById("modalBody").innerHTML = html;
-    document.getElementById("modalBackdrop").classList.add("open");
+  async function deriveAesKey(secretHex) {
+    const raw = new TextEncoder().encode(secretHex.slice(0, 32));
+    return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
   }
 
-  function closeModal() {
-    document.getElementById("modalBackdrop").classList.remove("open");
+  async function encryptVaultToken(pat, secretHex) {
+    const key = await deriveAesKey(secretHex);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(pat));
+    const combined = new Uint8Array(iv.length + cipher.byteLength);
+    combined.set(iv, 0);
+    combined.set(new Uint8Array(cipher), iv.length);
+    return btoa(String.fromCharCode(...combined));
   }
 
-  function getToken() {
-    return localStorage.getItem("gh_budget_pat") || "";
-  }
-
-  function openTokenModal() {
-    openModal("GitHub Database Connection", `
-      <div class="field" style="margin-bottom:0.8rem;">
-        <label>Fine-Grained Personal Access Token (PAT)</label>
-        <input type="password" id="modalPatInput" value="${esc(getToken())}" placeholder="github_pat_..." />
-      </div>
-      <p style="font-size:0.78rem; color:var(--muted); margin:0 0 0.9rem;">
-        Stored securely in this phone's browser <code>localStorage</code>. Required to write updates to <strong>${esc(FILE_PATH)}</strong>.
-      </p>
-      <div style="display:flex; gap:0.5rem;">
-        <button class="btn" style="flex:1;" onclick="savePatFromModal()">Save & Sync</button>
-        <button class="btn btn-outline" onclick="downloadExcel()">Backup .xlsx</button>
-      </div>
-    `);
-  }
-
-  function savePatFromModal() {
-    const val = document.getElementById("modalPatInput").value.trim();
-    localStorage.setItem("gh_budget_pat", val);
-    closeModal();
-    loadDatabase();
+  async function decryptVaultToken(vaultB64, secretHex) {
+    const rawBytes = Uint8Array.from(atob(vaultB64), c => c.charCodeAt(0));
+    const iv = rawBytes.slice(0, 12);
+    const data = rawBytes.slice(12);
+    const key = await deriveAesKey(secretHex);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+    return new TextDecoder().decode(plain);
   }
 
   // =========================================================================
-  // 3. EXCEL (.XLSX) SERIALIZATION & GITHUB API SYNC
+  // 3. SILENT GITHUB EXCEL STORAGE ENGINE
   // =========================================================================
+  function cleanRows(arr, requiredKey) {
+    return (arr || []).filter(r => r && String(r[requiredKey] ?? "").trim() !== "");
+  }
+
   function buildWorkbook() {
     const wb = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.users.length ? db.users : [{ User_ID: "", Full_Name: "", Username: "", Password_Hash: "", Status: "", Vault_Token: "", Created_At: "" }]
+    ), "Users");
 
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
       db.salaries.length ? db.salaries : [{ ID: "", Month: "", Source_Name: "", Amount: 0, Date: "", Notes: "" }]
@@ -534,7 +1035,6 @@
       db.loanPayments.length ? db.loanPayments : [{ Payment_ID: "", Loan_ID: "", Month: "", Amount_Paid: 0, Payment_Date: "", Comment: "" }]
     ), "Loan_Payments");
 
-    // Custom Modules Metadata + Individual Data Sheets
     const metaRows = db.customModules.map(m => ({
       Module_ID: m.Module_ID,
       Module_Name: m.Module_Name,
@@ -555,117 +1055,91 @@
     return wb;
   }
 
-  function cleanRows(arr, requiredKey) {
-    return (arr || []).filter(r => r && String(r[requiredKey] ?? "").trim() !== "");
-  }
-
-  async function saveDatabase(commitMsg) {
-    const token = getToken();
-    if (!token) {
-      setStatus("No GitHub Token set. Tap '⚙ Setup' to paste your token.", "err");
-      openTokenModal();
-      return;
-    }
-
-    setStatus(`Saving: ${commitMsg}...`, "sync");
-
-    try {
-      const wb = buildWorkbook();
-      const base64Content = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
-      const body = { message: commitMsg, content: base64Content };
-      if (fileSha) body.sha = fileSha;
-
-      const res = await fetch(API_URL, {
-        method: "PUT",
-        headers: {
-          "Accept": "application/vnd.github+json",
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(body)
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || `HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-      fileSha = data.content.sha;
-      renderAll();
-      setStatus(`Saved: ${commitMsg}`, "ok");
-    } catch (e) {
-      setStatus(`Save failed: ${e.message}`, "err");
-    }
-  }
-
-  async function loadDatabase() {
-    setStatus("Loading budget_database.xlsx...", "sync");
-    const token = getToken();
+  async function fetchWorkbookSilent(tokenOverride = "") {
+    const token = tokenOverride || activePat || localStorage.getItem("ws_repo_key") || "";
     const headers = { "Accept": "application/vnd.github+json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
+    const res = await fetch(`${API_URL}?t=${Date.now()}`, { headers });
+    if (res.status === 404) {
+      fileSha = null;
+      return false;
+    }
+    if (!res.ok) throw new Error(`Unable to access repository (${res.status})`);
+
+    const payload = await res.json();
+    fileSha = payload.sha;
+    const wb = XLSX.read(payload.content, { type: "base64" });
+
+    db.users = wb.Sheets["Users"] ? cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Users"]), "User_ID") : [];
+
+    if (wb.Sheets["Salaries"]) {
+      db.salaries = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Salaries"]), "ID");
+      db.allocations = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Allocations"]), "ID");
+      db.monthlyHistory = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Monthly_History"]), "ID");
+      db.occasions = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Occasions"]), "Occasion_ID");
+      db.occasionExpenses = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Occasion_Expenses"]), "Expense_ID");
+      db.loans = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Loans"]), "Loan_ID");
+      db.loanPayments = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Loan_Payments"]), "Payment_ID");
+
+      const meta = wb.Sheets["Custom_Modules"] ? cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Custom_Modules"]), "Module_ID") : [];
+      db.customModules = meta.map(m => {
+        let cols = [];
+        try { cols = JSON.parse(m.Columns_JSON || "[]"); } catch (_) {}
+        const sheetName = `Mod_${m.Module_Name}`.replace(/[\\/?*[\]:]/g, "").slice(0, 30);
+        const rawRows = wb.Sheets[sheetName] ? XLSX.utils.sheet_to_json(wb.Sheets[sheetName]) : [];
+        const validRows = rawRows.filter(r => Object.values(r).some(v => String(v ?? "").trim() !== ""));
+        return { Module_ID: m.Module_ID, Module_Name: m.Module_Name, Columns: cols, Rows: validRows };
+      });
+    } else {
+      migrateLegacyWorkbook(wb);
+    }
+
+    if (db.customModules.length && !selectedCustomModId) {
+      selectedCustomModId = db.customModules[0].Module_ID;
+    }
+    return true;
+  }
+
+  async function commitWorkbookSilent(commitMsg, tokenOverride = "") {
+    const token = tokenOverride || activePat || localStorage.getItem("ws_repo_key") || "";
+    if (!token) throw new Error("Authorization credential unavailable.");
+
+    const wb = buildWorkbook();
+    const base64Content = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
+    const body = { message: commitMsg, content: base64Content };
+    if (fileSha) body.sha = fileSha;
+
+    const res = await fetch(API_URL, {
+      method: "PUT",
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.message || `HTTP ${res.status}`);
+    }
+    const result = await res.json();
+    fileSha = result.content.sha;
+  }
+
+  async function persistAndRender(commitMsg) {
     try {
-      const res = await fetch(`${API_URL}?t=${Date.now()}`, { headers });
-
-      if (res.status === 404) {
-        fileSha = null;
-        seedDefaultData();
-        renderAll();
-        if (token) {
-          await saveDatabase("Initialize upgraded FinVault database");
-        } else {
-          setStatus("Tap '⚙ Setup' to enter your GitHub Token and create the database.", "err");
-        }
-        return;
-      }
-
-      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-      const payload = await res.json();
-      fileSha = payload.sha;
-
-      const wb = XLSX.read(payload.content, { type: "base64" });
-
-      // Check if this is the upgraded multi-sheet format or legacy v1 format
-      if (wb.Sheets["Salaries"]) {
-        db.salaries = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Salaries"]), "ID");
-        db.allocations = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Allocations"]), "ID");
-        db.monthlyHistory = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Monthly_History"]), "ID");
-        db.occasions = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Occasions"]), "Occasion_ID");
-        db.occasionExpenses = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Occasion_Expenses"]), "Expense_ID");
-        db.loans = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Loans"]), "Loan_ID");
-        db.loanPayments = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Loan_Payments"]), "Payment_ID");
-
-        const meta = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Custom_Modules"]), "Module_ID");
-        db.customModules = meta.map(m => {
-          let cols = [];
-          try { cols = JSON.parse(m.Columns_JSON || "[]"); } catch (_) {}
-          const sheetName = `Mod_${m.Module_Name}`.replace(/[\\/?*[\]:]/g, "").slice(0, 30);
-          const rawRows = wb.Sheets[sheetName] ? XLSX.utils.sheet_to_json(wb.Sheets[sheetName]) : [];
-          const validRows = rawRows.filter(r => Object.values(r).some(v => String(v ?? "").trim() !== ""));
-          return { Module_ID: m.Module_ID, Module_Name: m.Module_Name, Columns: cols, Rows: validRows };
-        });
-      } else {
-        // Migrate legacy v1 sheets automatically
-        migrateLegacyWorkbook(wb);
-        renderAll();
-        if (token) await saveDatabase("Migrate database to FinVault v2 structure");
-        return;
-      }
-
-      if (db.customModules.length && !selectedCustomModId) {
-        selectedCustomModId = db.customModules[0].Module_ID;
-      }
-
-      renderAll();
-      setStatus(`Synced • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, "ok");
+      if (currentSession?.role === "admin") renderAdminPortal();
+      else renderAllUserViews();
+      await commitWorkbookSilent(commitMsg);
+      showToast("Saved");
     } catch (e) {
-      setStatus(`Sync error: ${e.message}`, "err");
+      showToast(`Error: ${e.message}`);
     }
   }
 
   function migrateLegacyWorkbook(wb) {
-    db = { salaries: [], allocations: [], monthlyHistory: [], occasions: [], occasionExpenses: [], loans: [], loanPayments: [], customModules: [] };
     if (wb.Sheets["Salary_Budget"]) {
       const oldSal = XLSX.utils.sheet_to_json(wb.Sheets["Salary_Budget"], { range: 4 });
       oldSal.forEach(r => {
@@ -706,52 +1180,324 @@
     }
   }
 
-  function seedDefaultData() {
-    db = {
-      salaries: [
-        { ID: "SAL-101", Month: currentYM, Source_Name: "Primary Monthly Salary", Amount: 185000, Date: `${currentYM}-01`, Notes: "Main company payroll" },
-        { ID: "SAL-102", Month: currentYM, Source_Name: "Freelance / Consulting", Amount: 25000, Date: `${currentYM}-05`, Notes: "Side project payout" }
-      ],
-      allocations: [
-        { ID: "ALC-101", Month: currentYM, Category_Name: "Monthly Savings Goal", Bucket_Type: "Savings", Allocated_Amount: 60000, Actual_Used: 60000, Status: "Achieved", Notes: "Transferred to high-yield savings" },
-        { ID: "ALC-102", Month: currentYM, Category_Name: "Rent & Utilities", Bucket_Type: "Bills", Allocated_Amount: 48000, Actual_Used: 48000, Status: "Achieved", Notes: "Electricity, water & fiber" },
-        { ID: "ALC-103", Month: currentYM, Category_Name: "Groceries & Household", Bucket_Type: "Living", Allocated_Amount: 35000, Actual_Used: 20000, Status: "In Progress", Notes: "Weekly supermarket runs" }
-      ],
-      monthlyHistory: [
-        { ID: "HIS-101", Month: "2026-11", Total_Salary: 200000, Total_Allocated: 150000, Total_Expenses: 92000, Savings_Achieved: 58000, Goal_Status: "Achieved", Saved_On: "2026-11-30", Notes: "Hit savings target ahead of schedule" }
-      ],
-      occasions: [
-        { Occasion_ID: "OCC-101", Occasion_Name: "Kandy Weekend Getaway", Event_Date: "2026-12-12", Total_Budget: 65000, Status: "Active", Notes: "2-night stay & travel" }
-      ],
-      occasionExpenses: [
-        { Expense_ID: "EXP-101", Occasion_ID: "OCC-101", Item_Name: "Hotel Reservation", Planned_Amount: 40000, Paid_Amount: 40000, Status: "Completed", Notes: "Paid in full" },
-        { Expense_ID: "EXP-102", Occasion_ID: "OCC-101", Item_Name: "Fuel & Dining", Planned_Amount: 25000, Paid_Amount: 8000, Status: "Partial", Notes: "Initial fuel top-up done" }
-      ],
-      loans: [
-        { Loan_ID: "LN-101", Loan_Name: "Vehicle / Personal Loan", Total_Amount: 360000, Installment_Amount: 30000, Total_Installments: 12, Paid_Installments: 3, Amount_Paid: 90000, Next_Due_Date: `${currentYM}-25`, Status: "Active", Notes: "Auto-debit on 25th" }
-      ],
-      loanPayments: [
-        { Payment_ID: "PAY-101", Loan_ID: "LN-101", Month: "2026-11", Amount_Paid: 30000, Payment_Date: "2026-11-25", Comment: "Installment #3 cleared" }
-      ],
-      customModules: []
-    };
+  // =========================================================================
+  // 4. AUTHENTICATION & ADMIN USER MANAGEMENT
+  // =========================================================================
+  function setAuthMsg(text, type = "err") {
+    const el = document.getElementById("authFeedback");
+    if (!text) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.textContent = text;
+    el.className = `auth-msg ${type}`;
   }
 
-  function downloadExcel() {
-    const wb = buildWorkbook();
-    XLSX.writeFile(wb, "budget_database.xlsx");
+  function switchAuthMode(mode) {
+    setAuthMsg("");
+    const isLogin = mode === "login";
+    document.getElementById("tabLoginBtn").classList.toggle("active", isLogin);
+    document.getElementById("tabRegBtn").classList.toggle("active", !isLogin);
+    document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+    document.getElementById("registerForm").classList.toggle("hidden", isLogin);
+
+    if (!isLogin) {
+      const hasDeviceKey = Boolean(localStorage.getItem("ws_repo_key"));
+      document.getElementById("regDeviceKeyWrap").classList.toggle("hidden", hasDeviceKey);
+    }
+  }
+
+  function onUsernameInput(val) {
+    const isAdmin = val.trim().toLowerCase() === "admin";
+    document.getElementById("loginPassLabel").textContent = isAdmin ? "Administrator Token" : "Password";
+    document.getElementById("loginPass").placeholder = isAdmin ? "Enter access token" : "Enter password";
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setAuthMsg("");
+    const username = document.getElementById("loginUser").value.trim();
+    const secret = document.getElementById("loginPass").value.trim();
+    const btn = document.getElementById("loginSubmitBtn");
+    if (!username || !secret) return;
+
+    btn.disabled = true;
+    btn.textContent = "Verifying...";
+
+    try {
+      // FLOW A: ADMINISTRATOR LOGIN
+      if (username.toLowerCase() === "admin") {
+        const repoRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`, {
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "Authorization": `Bearer ${secret}`
+          }
+        });
+        if (!repoRes.ok) {
+          throw new Error("Invalid administrator token.");
+        }
+        activePat = secret;
+        localStorage.setItem("ws_repo_key", secret);
+
+        const exists = await fetchWorkbookSilent(secret);
+        if (!exists) {
+          await commitWorkbookSilent("Initialize workspace database", secret);
+        }
+
+        currentSession = { role: "admin", username: "admin", fullName: "Administrator" };
+        sessionStorage.setItem("ws_session", JSON.stringify(currentSession));
+        enterWorkspace();
+        return;
+      }
+
+      // FLOW B: STANDARD USER LOGIN
+      await fetchWorkbookSilent();
+      const user = db.users.find(u => String(u.Username).toLowerCase() === username.toLowerCase());
+      if (!user) {
+        throw new Error("Account not found. Please register first.");
+      }
+
+      const passHash = await sha256Hex(`${user.Username.toLowerCase()}:${secret}`);
+      if (passHash !== user.Password_Hash) {
+        throw new Error("Incorrect username or password.");
+      }
+
+      if (user.Status === "Pending") {
+        setAuthMsg("Your registration is awaiting administrator approval.", "warn");
+        return;
+      }
+      if (user.Status === "Rejected") {
+        throw new Error("Your registration request was declined by the administrator.");
+      }
+
+      // Approved user: unlock workspace key from encrypted Vault_Token if available
+      if (user.Vault_Token) {
+        try {
+          activePat = await decryptVaultToken(user.Vault_Token, passHash);
+          localStorage.setItem("ws_repo_key", activePat);
+        } catch (_) {
+          activePat = localStorage.getItem("ws_repo_key") || "";
+        }
+      } else {
+        activePat = localStorage.getItem("ws_repo_key") || "";
+      }
+
+      currentSession = { role: "user", username: user.Username, fullName: user.Full_Name };
+      sessionStorage.setItem("ws_session", JSON.stringify(currentSession));
+      enterWorkspace();
+    } catch (err) {
+      setAuthMsg(err.message || "Authentication failed.", "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Sign In";
+    }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    setAuthMsg("");
+    const fullName = document.getElementById("regName").value.trim();
+    const username = document.getElementById("regUser").value.trim();
+    const password = document.getElementById("regPass").value.trim();
+    const deviceKey = document.getElementById("regDeviceKey").value.trim();
+    const btn = document.getElementById("regSubmitBtn");
+
+    if (!fullName || !username || !password) return;
+    if (username.toLowerCase() === "admin") {
+      setAuthMsg("Username 'admin' is reserved.", "err");
+      return;
+    }
+
+    const writeToken = localStorage.getItem("ws_repo_key") || deviceKey;
+    if (!writeToken) {
+      document.getElementById("regDeviceKeyWrap").classList.remove("hidden");
+      setAuthMsg("Enter the Workspace Access Key once to link this device.", "warn");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Submitting...";
+
+    try {
+      const exists = await fetchWorkbookSilent(writeToken);
+      if (!exists) {
+        fileSha = null;
+      }
+
+      if (db.users.some(u => String(u.Username).toLowerCase() === username.toLowerCase())) {
+        throw new Error("Username already exists.");
+      }
+
+      const passHash = await sha256Hex(`${username.toLowerCase()}:${password}`);
+      db.users.push({
+        User_ID: uid("USR"),
+        Full_Name: fullName,
+        Username: username,
+        Password_Hash: passHash,
+        Status: "Pending",
+        Vault_Token: "",
+        Created_At: todayStr()
+      });
+
+      await commitWorkbookSilent(`Register user: ${username}`, writeToken);
+      localStorage.setItem("ws_repo_key", writeToken);
+
+      document.getElementById("registerForm").reset();
+      switchAuthMode("login");
+      setAuthMsg("Registration submitted. You can sign in once approved by the administrator.", "ok");
+    } catch (err) {
+      setAuthMsg(err.message || "Registration failed.", "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Submit Registration";
+    }
+  }
+
+  function enterWorkspace() {
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("drawerUserLabel").textContent = currentSession.fullName || currentSession.username;
+
+    if (currentSession.role === "admin") {
+      document.getElementById("adminApp").classList.remove("hidden");
+      document.getElementById("userApp").classList.add("hidden");
+      document.getElementById("drawerPdfSection").classList.add("hidden");
+      renderAdminPortal();
+    } else {
+      document.getElementById("adminApp").classList.add("hidden");
+      document.getElementById("userApp").classList.remove("hidden");
+      document.getElementById("drawerPdfSection").classList.remove("hidden");
+      renderAllUserViews();
+    }
+  }
+
+  function logout() {
+    closeDrawer();
+    sessionStorage.removeItem("ws_session");
+    currentSession = null;
+    document.getElementById("adminApp").classList.add("hidden");
+    document.getElementById("userApp").classList.add("hidden");
+    document.getElementById("authScreen").classList.remove("hidden");
+    document.getElementById("loginPass").value = "";
+    setAuthMsg("");
+  }
+
+  // --- ADMIN USER MANAGEMENT ACTIONS ---
+  async function approveUser(userId) {
+    const user = db.users.find(u => u.User_ID === userId);
+    if (!user) return;
+    user.Status = "Approved";
+    if (activePat && user.Password_Hash) {
+      user.Vault_Token = await encryptVaultToken(activePat, user.Password_Hash);
+    }
+    await persistAndRender(`Approve user: ${user.Username}`);
+  }
+
+  async function rejectUser(userId) {
+    const user = db.users.find(u => u.User_ID === userId);
+    if (!user) return;
+    user.Status = "Rejected";
+    user.Vault_Token = "";
+    await persistAndRender(`Reject user: ${user.Username}`);
+  }
+
+  async function deleteUserAccount(userId) {
+    const user = db.users.find(u => u.User_ID === userId);
+    if (!user || !confirm(`Delete user "${user.Full_Name}"?`)) return;
+    db.users = db.users.filter(u => u.User_ID !== userId);
+    await persistAndRender(`Delete user: ${user.Username}`);
+  }
+
+  function renderAdminPortal() {
+    const pending = db.users.filter(u => u.Status === "Pending");
+    const others = db.users.filter(u => u.Status !== "Pending");
+    const approvedCount = db.users.filter(u => u.Status === "Approved").length;
+
+    document.getElementById("adminKpis").innerHTML = `
+      <div class="kpi warn"><div class="lbl">Pending Approval</div><div class="val">${pending.length}</div></div>
+      <div class="kpi"><div class="lbl">Approved Users</div><div class="val">${approvedCount}</div></div>
+      <div class="kpi"><div class="lbl">Total Accounts</div><div class="val">${db.users.length}</div></div>
+      <div class="kpi"><div class="lbl">Portal Role</div><div class="val">Admin</div></div>
+    `;
+
+    document.getElementById("pendingUsersTable").innerHTML = pending.length ? `
+      <table>
+        <thead><tr><th>Full Name</th><th>Username</th><th>Requested</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${pending.map(u => `
+            <tr>
+              <td><strong>${esc(u.Full_Name)}</strong></td>
+              <td>${esc(u.Username)}</td>
+              <td>${esc(u.Created_At)}</td>
+              <td class="actions-cell">
+                <button class="btn btn-xs btn-success" onclick="approveUser('${u.User_ID}')">Approve</button>
+                <button class="btn btn-xs btn-warn" onclick="rejectUser('${u.User_ID}')">Reject</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteUserAccount('${u.User_ID}')">Delete</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No pending user registrations.</div>`;
+
+    document.getElementById("allUsersTable").innerHTML = others.length ? `
+      <table>
+        <thead><tr><th>Full Name</th><th>Username</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${others.map(u => `
+            <tr>
+              <td><strong>${esc(u.Full_Name)}</strong></td>
+              <td>${esc(u.Username)}</td>
+              <td><span class="badge ${u.Status === "Approved" ? "b-green" : "b-red"}">${esc(u.Status)}</span></td>
+              <td class="actions-cell">
+                ${u.Status !== "Approved" ? `<button class="btn btn-xs btn-success" onclick="approveUser('${u.User_ID}')">Approve</button>` : `<button class="btn btn-xs btn-warn" onclick="rejectUser('${u.User_ID}')">Revoke</button>`}
+                <button class="btn btn-xs btn-danger" onclick="deleteUserAccount('${u.User_ID}')">Delete</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No approved or rejected users yet.</div>`;
   }
 
   // =========================================================================
-  // 4. MODULE 1: SALARY, ALLOCATIONS & MONTHLY HISTORY (FULL CRUD)
+  // 5. NAVIGATION, DRAWER & MODAL CONTROLS
+  // =========================================================================
+  function goTab(tabName) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+    document.getElementById(`view-${tabName}`).classList.add("active");
+    document.querySelector(`.nav-item[data-tab="${tabName}"]`).classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openDrawer() {
+    document.getElementById("drawerBackdrop").classList.add("open");
+  }
+
+  function closeDrawer() {
+    document.getElementById("drawerBackdrop").classList.remove("open");
+  }
+
+  function openModal(title, html) {
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalBody").innerHTML = html;
+    document.getElementById("modalBackdrop").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+  }
+
+  // =========================================================================
+  // 6. MODULE 1: SALARY, ALLOCATIONS & MONTHLY HISTORY
   // =========================================================================
   function openSalaryModal(id = null) {
     const item = id ? db.salaries.find(s => s.ID === id) : null;
     const ym = document.getElementById("activeMonth").value || currentYM;
-    openModal(item ? "Edit Salary / Income" : "Add Salary / Income", `
+    openModal(item ? "Edit Income Entry" : "Add Salary / Income", `
       <div class="form-grid">
         <div class="field">
-          <label>Month</label>
+          <label>Period (Month)</label>
           <input type="month" id="fSalMonth" value="${esc(item ? item.Month : ym)}" />
         </div>
         <div class="field">
@@ -759,20 +1505,20 @@
           <input type="date" id="fSalDate" value="${esc(item ? item.Date : todayStr())}" />
         </div>
         <div class="field">
-          <label>Income / Salary Source</label>
-          <input type="text" id="fSalSource" value="${esc(item ? item.Source_Name : "")}" placeholder="e.g. Primary Salary, Bonus" />
+          <label>Income Source</label>
+          <input type="text" id="fSalSource" value="${esc(item ? item.Source_Name : "")}" placeholder="Primary Salary, Bonus" />
         </div>
         <div class="field">
           <label>Amount</label>
           <input type="number" id="fSalAmt" value="${item ? item.Amount : ""}" placeholder="0.00" />
         </div>
       </div>
-      <div class="field" style="margin-top:0.65rem;">
+      <div class="field" style="margin-top:0.7rem;">
         <label>Notes</label>
-        <input type="text" id="fSalNotes" value="${esc(item ? item.Notes : "")}" placeholder="Optional details" />
+        <input type="text" id="fSalNotes" value="${esc(item ? item.Notes : "")}" placeholder="Optional reference" />
       </div>
-      <button class="btn" style="width:100%; margin-top:0.9rem;" onclick="saveSalaryForm('${id || ""}')">
-        ${item ? "Update Salary" : "Save Salary"}
+      <button class="btn" style="width:100%; margin-top:0.85rem;" onclick="saveSalaryForm('${id || ""}')">
+        ${item ? "Update Income" : "Save Income"}
       </button>
     `);
   }
@@ -780,7 +1526,7 @@
   function saveSalaryForm(id) {
     const source = document.getElementById("fSalSource").value.trim();
     const amt = Number(document.getElementById("fSalAmt").value);
-    if (!source || amt <= 0) return alert("Please enter a valid source name and amount.");
+    if (!source || amt <= 0) return alert("Enter a valid income source and amount.");
 
     const record = {
       ID: id || uid("SAL"),
@@ -798,43 +1544,42 @@
       db.salaries.push(record);
     }
     closeModal();
-    saveDatabase(`${id ? "Update" : "Add"} salary: ${source}`);
+    persistAndRender(`${id ? "Update" : "Add"} income: ${source}`);
   }
 
   function deleteSalary(id) {
-    if (!confirm("Delete this salary entry?")) return;
+    if (!confirm("Delete this income entry?")) return;
     db.salaries = db.salaries.filter(s => s.ID !== id);
-    saveDatabase(`Delete salary ${id}`);
+    persistAndRender(`Delete income ${id}`);
   }
 
-  // --- Allocations / Contributions CRUD ---
   function openAllocModal(id = null) {
     const item = id ? db.allocations.find(a => a.ID === id) : null;
     const ym = document.getElementById("activeMonth").value || currentYM;
-    openModal(item ? "Edit Contribution / Allocation" : "Add Salary Contribution", `
+    openModal(item ? "Edit Allocation" : "Add Salary Contribution", `
       <div class="form-grid">
         <div class="field">
-          <label>Month</label>
+          <label>Period (Month)</label>
           <input type="month" id="fAlcMonth" value="${esc(item ? item.Month : ym)}" />
         </div>
         <div class="field">
-          <label>Contribution Type</label>
+          <label>Category Type</label>
           <select id="fAlcType">
-            ${["Savings", "Bills", "Living", "Investment", "Debt / Loan", "Other"].map(t =>
+            ${["Savings", "Bills", "Living", "Investment", "Debt", "Other"].map(t =>
               `<option value="${t}" ${item && item.Bucket_Type === t ? "selected" : ""}>${t}</option>`
             ).join("")}
           </select>
         </div>
         <div class="field">
-          <label>Task / Bucket Name</label>
-          <input type="text" id="fAlcName" value="${esc(item ? item.Category_Name : "")}" placeholder="e.g. Emergency Savings, Electricity" />
+          <label>Allocation / Task Name</label>
+          <input type="text" id="fAlcName" value="${esc(item ? item.Category_Name : "")}" placeholder="Savings Goal, Utilities" />
         </div>
         <div class="field">
-          <label>Target / Allocated Amount</label>
+          <label>Target Allocation</label>
           <input type="number" id="fAlcAlloc" value="${item ? item.Allocated_Amount : ""}" placeholder="0.00" />
         </div>
         <div class="field">
-          <label>Actual Contributed / Spent</label>
+          <label>Actual Contributed / Paid</label>
           <input type="number" id="fAlcUsed" value="${item ? item.Actual_Used : 0}" placeholder="0.00" />
         </div>
         <div class="field">
@@ -846,12 +1591,12 @@
           </select>
         </div>
       </div>
-      <div class="field" style="margin-top:0.65rem;">
+      <div class="field" style="margin-top:0.7rem;">
         <label>Notes</label>
         <input type="text" id="fAlcNotes" value="${esc(item ? item.Notes : "")}" placeholder="Optional notes" />
       </div>
-      <button class="btn btn-accent" style="width:100%; margin-top:0.9rem;" onclick="saveAllocForm('${id || ""}')">
-        ${item ? "Update Contribution" : "Save Contribution"}
+      <button class="btn btn-accent" style="width:100%; margin-top:0.85rem;" onclick="saveAllocForm('${id || ""}')">
+        ${item ? "Update Allocation" : "Save Allocation"}
       </button>
     `);
   }
@@ -860,10 +1605,10 @@
     const name = document.getElementById("fAlcName").value.trim();
     const alloc = Number(document.getElementById("fAlcAlloc").value);
     const used = Number(document.getElementById("fAlcUsed").value || 0);
-    if (!name || alloc <= 0) return alert("Enter a bucket name and valid allocated amount.");
+    if (!name || alloc <= 0) return alert("Enter a valid allocation name and target amount.");
 
     let status = document.getElementById("fAlcStatus").value;
-    if (used >= alloc && status !== "Achieved") status = "Achieved";
+    if (used >= alloc) status = "Achieved";
 
     const record = {
       ID: id || uid("ALC"),
@@ -883,16 +1628,15 @@
       db.allocations.push(record);
     }
     closeModal();
-    saveDatabase(`${id ? "Update" : "Add"} contribution: ${name}`);
+    persistAndRender(`${id ? "Update" : "Add"} allocation: ${name}`);
   }
 
   function deleteAlloc(id) {
-    if (!confirm("Delete this contribution bucket?")) return;
+    if (!confirm("Delete this allocation?")) return;
     db.allocations = db.allocations.filter(a => a.ID !== id);
-    saveDatabase(`Delete contribution ${id}`);
+    persistAndRender(`Delete allocation ${id}`);
   }
 
-  // --- Close Month & Save to History ---
   function openCloseMonthModal(editId = null) {
     const ym = document.getElementById("activeMonth").value || currentYM;
     const existing = editId ? db.monthlyHistory.find(h => h.ID === editId) : null;
@@ -904,14 +1648,14 @@
     const savAchieved = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
     const nonSavExp = mAllocs.filter(a => a.Bucket_Type !== "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
 
-    openModal(existing ? "Edit Monthly History Record" : `Archive Month (${ym}) to History`, `
+    openModal(existing ? "Edit Monthly Record" : `Archive Period (${ym})`, `
       <div class="form-grid">
         <div class="field">
-          <label>Month</label>
+          <label>Period</label>
           <input type="month" id="fHisMonth" value="${esc(existing ? existing.Month : ym)}" />
         </div>
         <div class="field">
-          <label>Goal Achievement Status</label>
+          <label>Goal Status</label>
           <select id="fHisStatus">
             ${["Achieved", "Partially Achieved", "Missed"].map(st =>
               `<option value="${st}" ${existing && existing.Goal_Status === st ? "selected" : ""}>${st}</option>`
@@ -919,11 +1663,11 @@
           </select>
         </div>
         <div class="field">
-          <label>Total Salary</label>
+          <label>Total Income</label>
           <input type="number" id="fHisSal" value="${existing ? existing.Total_Salary : totSal}" />
         </div>
         <div class="field">
-          <label>Total Expenses / Bills Paid</label>
+          <label>Total Expenses</label>
           <input type="number" id="fHisExp" value="${existing ? existing.Total_Expenses : nonSavExp}" />
         </div>
         <div class="field">
@@ -931,23 +1675,23 @@
           <input type="number" id="fHisSav" value="${existing ? existing.Savings_Achieved : savAchieved}" />
         </div>
         <div class="field">
-          <label>Total Planned Allocation</label>
+          <label>Total Allocated</label>
           <input type="number" id="fHisAlloc" value="${existing ? existing.Total_Allocated : totAlloc}" />
         </div>
       </div>
-      <div class="field" style="margin-top:0.65rem;">
-        <label>Monthly Summary Notes</label>
-        <input type="text" id="fHisNotes" value="${esc(existing ? existing.Notes : "")}" placeholder="e.g. All bills paid & savings goal met" />
+      <div class="field" style="margin-top:0.7rem;">
+        <label>Summary Notes</label>
+        <input type="text" id="fHisNotes" value="${esc(existing ? existing.Notes : "")}" placeholder="Monthly review remarks" />
       </div>
-      <button class="btn btn-success" style="width:100%; margin-top:0.9rem;" onclick="saveMonthHistory('${editId || ""}')">
-        ${existing ? "Update History Record" : "Save Month Snapshot"}
+      <button class="btn btn-success" style="width:100%; margin-top:0.85rem;" onclick="saveMonthHistory('${editId || ""}')">
+        ${existing ? "Update Record" : "Save to History"}
       </button>
     `);
   }
 
   function saveMonthHistory(editId) {
     const m = document.getElementById("fHisMonth").value;
-    if (!m) return alert("Month is required.");
+    if (!m) return alert("Period is required.");
 
     const rec = {
       ID: editId || uid("HIS"),
@@ -965,38 +1709,37 @@
       const idx = db.monthlyHistory.findIndex(h => h.ID === editId);
       if (idx > -1) db.monthlyHistory[idx] = rec;
     } else {
-      // Replace if same month already archived, or append
       const sameIdx = db.monthlyHistory.findIndex(h => h.Month === m);
       if (sameIdx > -1) db.monthlyHistory[sameIdx] = rec;
       else db.monthlyHistory.push(rec);
     }
     closeModal();
-    saveDatabase(`Archive monthly history for ${m}`);
+    persistAndRender(`Archive monthly record: ${m}`);
   }
 
   function deleteHistory(id) {
-    if (!confirm("Delete this monthly history record?")) return;
+    if (!confirm("Delete this historical record?")) return;
     db.monthlyHistory = db.monthlyHistory.filter(h => h.ID !== id);
-    saveDatabase(`Delete history ${id}`);
+    persistAndRender(`Delete history ${id}`);
   }
 
   // =========================================================================
-  // 5. MODULE 2: OCCASION EXPENSE PLANNER (SETUP -> ADD EXPENSES -> PARTIAL/FULL)
+  // 7. MODULE 2: OCCASION EXPENSE PLANNER
   // =========================================================================
   function openOccasionModal(occId = null) {
     const occ = occId ? db.occasions.find(o => o.Occasion_ID === occId) : null;
-    openModal(occ ? "Edit Occasion" : "Setup New Occasion Budget", `
+    openModal(occ ? "Edit Occasion" : "Setup Occasion Budget", `
       <div class="form-grid">
         <div class="field">
-          <label>Occasion Name</label>
-          <input type="text" id="fOccName" value="${esc(occ ? occ.Occasion_Name : "")}" placeholder="e.g. Family Trip, Wedding, Home Repair" />
+          <label>Occasion / Trip Name</label>
+          <input type="text" id="fOccName" value="${esc(occ ? occ.Occasion_Name : "")}" placeholder="Kandy Trip, Home Upgrade" />
         </div>
         <div class="field">
-          <label>Occasion Date</label>
+          <label>Target Date</label>
           <input type="date" id="fOccDate" value="${esc(occ ? occ.Event_Date : todayStr())}" />
         </div>
         <div class="field">
-          <label>Total Occasion Budget</label>
+          <label>Total Budget</label>
           <input type="number" id="fOccBudget" value="${occ ? occ.Total_Budget : ""}" placeholder="0.00" />
         </div>
         <div class="field">
@@ -1008,11 +1751,11 @@
           </select>
         </div>
       </div>
-      <div class="field" style="margin-top:0.65rem;">
+      <div class="field" style="margin-top:0.7rem;">
         <label>Notes</label>
-        <input type="text" id="fOccNotes" value="${esc(occ ? occ.Notes : "")}" placeholder="Plan summary" />
+        <input type="text" id="fOccNotes" value="${esc(occ ? occ.Notes : "")}" placeholder="Scope or itinerary notes" />
       </div>
-      <button class="btn" style="width:100%; margin-top:0.9rem;" onclick="saveOccasionForm('${occId || ""}')">
+      <button class="btn" style="width:100%; margin-top:0.85rem;" onclick="saveOccasionForm('${occId || ""}')">
         ${occ ? "Update Occasion" : "Create Occasion"}
       </button>
     `);
@@ -1039,30 +1782,30 @@
       db.occasions.push(rec);
     }
     closeModal();
-    saveDatabase(`${occId ? "Update" : "Create"} occasion: ${name}`);
+    persistAndRender(`${occId ? "Update" : "Create"} occasion: ${name}`);
   }
 
   function deleteOccasion(occId) {
-    if (!confirm("Delete this occasion and all its planned expenses?")) return;
+    if (!confirm("Delete this occasion and its expense items?")) return;
     db.occasions = db.occasions.filter(o => o.Occasion_ID !== occId);
     db.occasionExpenses = db.occasionExpenses.filter(e => e.Occasion_ID !== occId);
-    saveDatabase(`Delete occasion ${occId}`);
+    persistAndRender(`Delete occasion ${occId}`);
   }
 
   function openOccExpenseModal(occId, expId = null) {
     const exp = expId ? db.occasionExpenses.find(e => e.Expense_ID === expId) : null;
-    openModal(exp ? "Edit Planned Expense" : "Add Planned Expense to Occasion", `
+    openModal(exp ? "Edit Expense Item" : "Add Planned Expense", `
       <div class="form-grid">
         <div class="field">
-          <label>Expense Item Name</label>
-          <input type="text" id="fExpName" value="${esc(exp ? exp.Item_Name : "")}" placeholder="e.g. Catering, Hotel, Decor" />
+          <label>Expense Item</label>
+          <input type="text" id="fExpName" value="${esc(exp ? exp.Item_Name : "")}" placeholder="Accommodation, Transport" />
         </div>
         <div class="field">
           <label>Planned Amount</label>
           <input type="number" id="fExpPlan" value="${exp ? exp.Planned_Amount : ""}" placeholder="0.00" />
         </div>
         <div class="field">
-          <label>Amount Already Paid</label>
+          <label>Paid Amount</label>
           <input type="number" id="fExpPaid" value="${exp ? exp.Paid_Amount : 0}" placeholder="0.00" />
         </div>
         <div class="field">
@@ -1070,8 +1813,8 @@
           <input type="text" id="fExpNotes" value="${esc(exp ? exp.Notes : "")}" placeholder="Vendor or remark" />
         </div>
       </div>
-      <button class="btn btn-accent" style="width:100%; margin-top:0.9rem;" onclick="saveOccExpenseForm('${occId}', '${expId || ""}')">
-        ${exp ? "Update Expense" : "Add Expense Item"}
+      <button class="btn btn-accent" style="width:100%; margin-top:0.85rem;" onclick="saveOccExpenseForm('${occId}', '${expId || ""}')">
+        ${exp ? "Update Expense" : "Save Expense"}
       </button>
     `);
   }
@@ -1100,7 +1843,7 @@
       db.occasionExpenses.push(rec);
     }
     closeModal();
-    saveDatabase(`${expId ? "Update" : "Add"} occasion expense: ${name}`);
+    persistAndRender(`${expId ? "Update" : "Add"} expense: ${name}`);
   }
 
   function openExecuteExpenseModal(expId, mode) {
@@ -1111,23 +1854,23 @@
     if (mode === "full") {
       exp.Paid_Amount = Math.max(Number(exp.Planned_Amount), Number(exp.Paid_Amount));
       exp.Status = "Completed";
-      saveDatabase(`Complete expense: ${exp.Item_Name}`);
+      persistAndRender(`Complete expense: ${exp.Item_Name}`);
       return;
     }
 
     openModal(`Partial Payment — ${exp.Item_Name}`, `
-      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
-        Planned: <strong>${fmt(exp.Planned_Amount)}</strong> • Paid so far: <strong>${fmt(exp.Paid_Amount)}</strong> • Remaining: <strong>${fmt(rem)}</strong>
+      <p style="font-size:0.8rem; color:var(--slate-500); margin-top:0;">
+        Planned: <strong>${fmt(exp.Planned_Amount)}</strong> | Paid: <strong>${fmt(exp.Paid_Amount)}</strong> | Remaining: <strong>${fmt(rem)}</strong>
       </p>
-      <div class="field" style="margin-bottom:0.65rem;">
-        <label>Add Payment Amount Now</label>
-        <input type="number" id="fPartAmt" value="${rem}" placeholder="Enter amount" />
+      <div class="field">
+        <label>Payment Amount</label>
+        <input type="number" id="fPartAmt" value="${rem}" />
       </div>
-      <div class="field" style="margin-bottom:0.85rem;">
-        <label>Update Note</label>
+      <div class="field">
+        <label>Notes</label>
         <input type="text" id="fPartNote" value="${esc(exp.Notes || "")}" />
       </div>
-      <button class="btn btn-accent" style="width:100%;" onclick="applyPartialExpense('${expId}')">Save Payment</button>
+      <button class="btn btn-accent" style="width:100%; margin-top:0.5rem;" onclick="applyPartialExpense('${expId}')">Record Payment</button>
     `);
   }
 
@@ -1140,52 +1883,52 @@
     exp.Status = exp.Paid_Amount >= Number(exp.Planned_Amount) ? "Completed" : "Partial";
     exp.Notes = document.getElementById("fPartNote").value.trim();
     closeModal();
-    saveDatabase(`Partial payment (${addAmt}) on ${exp.Item_Name}`);
+    persistAndRender(`Partial payment on ${exp.Item_Name}`);
   }
 
   function deleteOccExpense(expId) {
-    if (!confirm("Delete this planned expense item?")) return;
+    if (!confirm("Delete this expense item?")) return;
     db.occasionExpenses = db.occasionExpenses.filter(e => e.Expense_ID !== expId);
-    saveDatabase(`Delete occasion expense ${expId}`);
+    persistAndRender(`Delete expense ${expId}`);
   }
 
   // =========================================================================
-  // 6. MODULE 3: LOANS & MONTHLY INSTALLMENTS (CRUD + MARK DONE)
+  // 8. MODULE 3: LOANS & INSTALLMENTS
   // =========================================================================
   function openLoanModal(loanId = null) {
     const ln = loanId ? db.loans.find(l => l.Loan_ID === loanId) : null;
-    openModal(ln ? "Edit Loan Details" : "Setup New Loan", `
+    openModal(ln ? "Edit Loan Facility" : "Setup New Loan", `
       <div class="form-grid">
         <div class="field">
-          <label>Loan / Lender Name</label>
-          <input type="text" id="fLnName" value="${esc(ln ? ln.Loan_Name : "")}" placeholder="e.g. Home Loan, Credit Card Plan" />
+          <label>Loan / Facility Name</label>
+          <input type="text" id="fLnName" value="${esc(ln ? ln.Loan_Name : "")}" placeholder="Vehicle Lease, Personal Loan" />
         </div>
         <div class="field">
-          <label>Total Loan Amount</label>
+          <label>Total Principal Amount</label>
           <input type="number" id="fLnTotal" value="${ln ? ln.Total_Amount : ""}" placeholder="0.00" />
         </div>
         <div class="field">
-          <label>Monthly Installment Amount</label>
+          <label>Monthly Installment</label>
           <input type="number" id="fLnInst" value="${ln ? ln.Installment_Amount : ""}" placeholder="0.00" />
         </div>
         <div class="field">
-          <label>Total Installments (Months)</label>
+          <label>Total Installments</label>
           <input type="number" id="fLnCount" value="${ln ? ln.Total_Installments : 12}" />
         </div>
         <div class="field">
-          <label>Already Paid Amount</label>
+          <label>Amount Already Paid</label>
           <input type="number" id="fLnPaid" value="${ln ? ln.Amount_Paid : 0}" />
         </div>
         <div class="field">
-          <label>Next Installment Due Date</label>
+          <label>Next Due Date</label>
           <input type="date" id="fLnDue" value="${esc(ln ? ln.Next_Due_Date : todayStr())}" />
         </div>
       </div>
-      <div class="field" style="margin-top:0.65rem;">
+      <div class="field" style="margin-top:0.7rem;">
         <label>Notes</label>
-        <input type="text" id="fLnNotes" value="${esc(ln ? ln.Notes : "")}" placeholder="Account ref or notes" />
+        <input type="text" id="fLnNotes" value="${esc(ln ? ln.Notes : "")}" placeholder="Account reference" />
       </div>
-      <button class="btn" style="width:100%; margin-top:0.9rem;" onclick="saveLoanForm('${loanId || ""}')">
+      <button class="btn" style="width:100%; margin-top:0.85rem;" onclick="saveLoanForm('${loanId || ""}')">
         ${ln ? "Update Loan" : "Save Loan"}
       </button>
     `);
@@ -1197,7 +1940,7 @@
     const inst = Number(document.getElementById("fLnInst").value);
     const count = Number(document.getElementById("fLnCount").value || 1);
     const paid = Number(document.getElementById("fLnPaid").value || 0);
-    if (!name || total <= 0 || inst <= 0) return alert("Loan name, total amount, and installment amount are required.");
+    if (!name || total <= 0 || inst <= 0) return alert("Loan name, principal amount, and installment amount are required.");
 
     const isSettled = paid >= total;
     const rec = {
@@ -1220,14 +1963,14 @@
       db.loans.push(rec);
     }
     closeModal();
-    saveDatabase(`${loanId ? "Update" : "Setup"} loan: ${name}`);
+    persistAndRender(`${loanId ? "Update" : "Setup"} loan: ${name}`);
   }
 
   function deleteLoan(loanId) {
-    if (!confirm("Delete this loan and its payment history?")) return;
+    if (!confirm("Delete this loan and its payment ledger?")) return;
     db.loans = db.loans.filter(l => l.Loan_ID !== loanId);
     db.loanPayments = db.loanPayments.filter(p => p.Loan_ID !== loanId);
-    saveDatabase(`Delete loan ${loanId}`);
+    persistAndRender(`Delete loan ${loanId}`);
   }
 
   function openPayInstallmentModal(loanId) {
@@ -1237,12 +1980,12 @@
     const defaultPay = Math.min(rem, Number(ln.Installment_Amount));
 
     openModal(`Mark Installment Done — ${ln.Loan_Name}`, `
-      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
-        Current Remaining Balance: <strong>${fmt(rem)}</strong>
+      <p style="font-size:0.8rem; color:var(--slate-500); margin-top:0;">
+        Remaining Balance: <strong>${fmt(rem)}</strong>
       </p>
       <div class="form-grid">
         <div class="field">
-          <label>Installment Amount Paid</label>
+          <label>Installment Paid</label>
           <input type="number" id="fPayAmt" value="${defaultPay}" />
         </div>
         <div class="field">
@@ -1250,12 +1993,12 @@
           <input type="date" id="fPayDate" value="${todayStr()}" />
         </div>
       </div>
-      <div class="field" style="margin-top:0.65rem;">
-        <label>Comment / Receipt Ref</label>
-        <input type="text" id="fPayComment" placeholder="e.g. Paid via online banking" />
+      <div class="field" style="margin-top:0.7rem;">
+        <label>Comment / Reference</label>
+        <input type="text" id="fPayComment" placeholder="Transfer reference or note" />
       </div>
-      <button class="btn btn-success" style="width:100%; margin-top:0.9rem;" onclick="confirmInstallmentDone('${loanId}')">
-        ✓ Confirm & Reduce Balance
+      <button class="btn btn-success" style="width:100%; margin-top:0.85rem;" onclick="confirmInstallmentDone('${loanId}')">
+        Confirm Payment
       </button>
     `);
   }
@@ -1286,12 +2029,12 @@
     });
 
     closeModal();
-    saveDatabase(`Installment paid (${amt}) for ${ln.Loan_Name}`);
+    persistAndRender(`Installment paid: ${ln.Loan_Name}`);
   }
 
   function deleteLoanPayment(payId) {
     const pay = db.loanPayments.find(p => p.Payment_ID === payId);
-    if (!pay || !confirm("Delete this payment record and restore the balance?")) return;
+    if (!pay || !confirm("Revert this installment payment?")) return;
     const ln = db.loans.find(l => l.Loan_ID === pay.Loan_ID);
     if (ln) {
       ln.Amount_Paid = Math.max(0, Number(ln.Amount_Paid) - Number(pay.Amount_Paid));
@@ -1299,27 +2042,24 @@
       if (ln.Amount_Paid < Number(ln.Total_Amount)) ln.Status = "Active";
     }
     db.loanPayments = db.loanPayments.filter(p => p.Payment_ID !== payId);
-    saveDatabase(`Revert loan payment ${payId}`);
+    persistAndRender(`Revert payment ${payId}`);
   }
 
   // =========================================================================
-  // 7. MODULE 4: DYNAMIC CUSTOM MANAGEMENT MODULES (CUSTOM COLUMNS)
+  // 9. MODULE 4: CUSTOM MODULES
   // =========================================================================
   function openNewModuleModal(editModId = null) {
     const mod = editModId ? db.customModules.find(m => m.Module_ID === editModId) : null;
-    openModal(mod ? "Edit Custom Module" : "Create New Management Module", `
-      <div class="field" style="margin-bottom:0.7rem;">
+    openModal(mod ? "Edit Custom Module" : "New Custom Module", `
+      <div class="field">
         <label>Module Name</label>
-        <input type="text" id="fModName" value="${esc(mod ? mod.Module_Name : "")}" placeholder="e.g. Investments, Subscriptions, Vehicle Log" />
+        <input type="text" id="fModName" value="${esc(mod ? mod.Module_Name : "")}" placeholder="Investments, Subscriptions, Assets" />
       </div>
-      <div class="field" style="margin-bottom:0.7rem;">
+      <div class="field">
         <label>Column Names (Comma-Separated)</label>
-        <input type="text" id="fModCols" value="${esc(mod ? mod.Columns.join(", ") : "Item Name, Amount, Date, Status, Notes")}" placeholder="Col 1, Col 2, Col 3" />
+        <input type="text" id="fModCols" value="${esc(mod ? mod.Columns.join(", ") : "Item, Amount, Date, Status, Notes")}" />
       </div>
-      <p style="font-size:0.75rem; color:var(--muted); margin:0 0 0.85rem;">
-        Creates a dedicated tab in your app and a separate worksheet inside <strong>budget_database.xlsx</strong>.
-      </p>
-      <button class="btn" style="width:100%;" onclick="saveCustomModule('${editModId || ""}')">
+      <button class="btn" style="width:100%; margin-top:0.5rem;" onclick="saveCustomModule('${editModId || ""}')">
         ${mod ? "Update Module" : "Create Module"}
       </button>
     `);
@@ -1328,7 +2068,7 @@
   function saveCustomModule(editModId) {
     const name = document.getElementById("fModName").value.trim();
     const cols = document.getElementById("fModCols").value.split(",").map(c => c.trim()).filter(Boolean);
-    if (!name || !cols.length) return alert("Enter a module name and at least one column name.");
+    if (!name || !cols.length) return alert("Enter a module name and at least one column.");
 
     if (editModId) {
       const mod = db.customModules.find(m => m.Module_ID === editModId);
@@ -1342,14 +2082,14 @@
       selectedCustomModId = newId;
     }
     closeModal();
-    saveDatabase(`${editModId ? "Update" : "Create"} custom module: ${name}`);
+    persistAndRender(`${editModId ? "Update" : "Create"} module: ${name}`);
   }
 
   function deleteCustomModule(modId) {
-    if (!confirm("Delete this entire custom module and its Excel sheet?")) return;
+    if (!confirm("Delete this module and all its rows?")) return;
     db.customModules = db.customModules.filter(m => m.Module_ID !== modId);
     selectedCustomModId = db.customModules.length ? db.customModules[0].Module_ID : null;
-    saveDatabase(`Delete custom module ${modId}`);
+    persistAndRender(`Delete module ${modId}`);
   }
 
   function openCustomRowModal(modId, rowIdx = null) {
@@ -1364,10 +2104,10 @@
       </div>
     `).join("");
 
-    openModal(rowIdx !== null ? `Edit ${mod.Module_Name} Row` : `Add Row to ${mod.Module_Name}`, `
+    openModal(rowIdx !== null ? `Edit Entry` : `Add Entry`, `
       <div class="form-grid">${fieldsHtml}</div>
-      <button class="btn btn-accent" style="width:100%; margin-top:0.9rem;" onclick="saveCustomRow('${modId}', ${rowIdx === null ? "null" : rowIdx})">
-        Save Record
+      <button class="btn btn-accent" style="width:100%; margin-top:0.85rem;" onclick="saveCustomRow('${modId}', ${rowIdx === null ? "null" : rowIdx})">
+        Save Entry
       </button>
     `);
   }
@@ -1383,20 +2123,208 @@
     else mod.Rows.push(newObj);
 
     closeModal();
-    saveDatabase(`Update ${mod.Module_Name}`);
+    persistAndRender(`Update ${mod.Module_Name}`);
   }
 
   function deleteCustomRow(modId, rowIdx) {
     const mod = db.customModules.find(m => m.Module_ID === modId);
-    if (!mod || !confirm("Delete this row?")) return;
+    if (!mod || !confirm("Delete this entry?")) return;
     mod.Rows.splice(rowIdx, 1);
-    saveDatabase(`Delete row from ${mod.Module_Name}`);
+    persistAndRender(`Delete entry from ${mod.Module_Name}`);
   }
 
   // =========================================================================
-  // 8. RENDER ALL VIEWS
+  // 10. CLIENT-SIDE EXECUTIVE PDF GENERATION (HAMBURGER MENU)
   // =========================================================================
-  function renderAll() {
+  function exportPdf(reportType) {
+    closeDrawer();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const ym = document.getElementById("activeMonth").value || currentYM;
+
+    const addHeader = (title, subtitle) => {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 210, 26, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(title, 14, 12);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.text(`${subtitle}  |  Generated: ${todayStr()}`, 14, 19);
+      doc.setTextColor(15, 23, 42);
+    };
+
+    let y = 34;
+
+    if (reportType === "monthly" || reportType === "summary") {
+      addHeader(
+        reportType === "summary" ? "EXECUTIVE FINANCIAL SUMMARY" : "MONTHLY FINANCIAL STATEMENT",
+        `Period: ${ym}`
+      );
+
+      const mSals = db.salaries.filter(s => s.Month === ym);
+      const mAllocs = db.allocations.filter(a => a.Month === ym);
+      const totSal = mSals.reduce((s, r) => s + Number(r.Amount || 0), 0);
+      const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
+      const savActual = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Income & Allocations (${ym})`, 14, y);
+      y += 3;
+
+      doc.autoTable({
+        startY: y,
+        head: [["Source", "Date", "Amount", "Notes"]],
+        body: mSals.length
+          ? mSals.map(s => [s.Source_Name, s.Date, fmt(s.Amount), s.Notes || "-"])
+          : [["No income entries recorded", "-", "0.00", "-"]],
+        foot: [["Total Income", "", fmt(totSal), ""]],
+        theme: "grid",
+        headStyles: { fillColor: [15, 23, 42], fontSize: 8.5 },
+        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8.5 },
+        styles: { fontSize: 8.5 }
+      });
+      y = doc.lastAutoTable.finalY + 8;
+
+      doc.autoTable({
+        startY: y,
+        head: [["Allocation / Task", "Type", "Target", "Actual Used", "Status"]],
+        body: mAllocs.length
+          ? mAllocs.map(a => [a.Category_Name, a.Bucket_Type, fmt(a.Allocated_Amount), fmt(a.Actual_Used), a.Status])
+          : [["No allocations recorded", "-", "0.00", "0.00", "-"]],
+        foot: [["Total Allocated / Savings Achieved", "", fmt(totAlloc), fmt(savActual), ""]],
+        theme: "grid",
+        headStyles: { fillColor: [15, 118, 110], fontSize: 8.5 },
+        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8.5 },
+        styles: { fontSize: 8.5 }
+      });
+      y = doc.lastAutoTable.finalY + 10;
+
+      if (db.monthlyHistory.length) {
+        doc.setFont("helvetica", "bold");
+        doc.text("Historical Monthly Performance", 14, y);
+        y += 3;
+        doc.autoTable({
+          startY: y,
+          head: [["Month", "Income", "Expenses", "Savings Achieved", "Status", "Notes"]],
+          body: db.monthlyHistory.map(h => [h.Month, fmt(h.Total_Salary), fmt(h.Total_Expenses), fmt(h.Savings_Achieved), h.Goal_Status, h.Notes || "-"]),
+          theme: "grid",
+          headStyles: { fillColor: [30, 41, 59], fontSize: 8 },
+          styles: { fontSize: 8 }
+        });
+        y = doc.lastAutoTable.finalY + 10;
+      }
+    }
+
+    if (reportType === "occasions" || reportType === "summary") {
+      if (reportType === "occasions") {
+        addHeader("OCCASION & TRIP EXPENSE PLAN", "Planned vs. Executed Breakdown");
+        y = 34;
+      } else if (y > 220) {
+        doc.addPage();
+        y = 20;
+      }
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text("Occasion Budgets & Itemized Execution", 14, y);
+      y += 4;
+
+      if (!db.occasions.length) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.text("No occasion plans recorded.", 14, y + 4);
+        y += 12;
+      } else {
+        db.occasions.forEach(occ => {
+          const items = db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID);
+          const paidSum = items.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+
+          doc.autoTable({
+            startY: y,
+            head: [[`${occ.Occasion_Name} (${occ.Event_Date})`, "Planned", "Paid", "Status", "Notes"]],
+            body: items.length
+              ? items.map(e => [e.Item_Name, fmt(e.Planned_Amount), fmt(e.Paid_Amount), e.Status, e.Notes || "-"])
+              : [["No itemized expenses", "0.00", "0.00", "-", "-"]],
+            foot: [[`Total Budget: ${fmt(occ.Total_Budget)}`, "", `Spent: ${fmt(paidSum)}`, `Rem: ${fmt(Number(occ.Total_Budget) - paidSum)}`, ""]],
+            theme: "grid",
+            headStyles: { fillColor: [15, 23, 42], fontSize: 8.5 },
+            footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8.5 },
+            styles: { fontSize: 8 }
+          });
+          y = doc.lastAutoTable.finalY + 8;
+        });
+      }
+    }
+
+    if (reportType === "loans" || reportType === "summary") {
+      if (reportType === "loans") {
+        addHeader("LOAN & INSTALLMENT STATEMENT", "Principal, Balances & Payment Ledger");
+        y = 34;
+      } else if (y > 220) {
+        doc.addPage();
+        y = 20;
+      }
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text("Loan Facilities Overview", 14, y);
+      y += 3;
+
+      doc.autoTable({
+        startY: y,
+        head: [["Facility", "Principal", "Installment", "Paid", "Balance", "Next Due", "Status"]],
+        body: db.loans.length
+          ? db.loans.map(l => [
+              l.Loan_Name,
+              fmt(l.Total_Amount),
+              fmt(l.Installment_Amount),
+              fmt(l.Amount_Paid),
+              fmt(Math.max(0, Number(l.Total_Amount) - Number(l.Amount_Paid))),
+              l.Next_Due_Date || "-",
+              l.Status
+            ])
+          : [["No loan facilities recorded", "-", "-", "-", "-", "-", "-"]],
+        theme: "grid",
+        headStyles: { fillColor: [15, 23, 42], fontSize: 8 },
+        styles: { fontSize: 8 }
+      });
+      y = doc.lastAutoTable.finalY + 8;
+
+      if (db.loanPayments.length) {
+        doc.setFont("helvetica", "bold");
+        doc.text("Installment Payment Ledger", 14, y);
+        y += 3;
+        doc.autoTable({
+          startY: y,
+          head: [["Date", "Loan Facility", "Amount Paid", "Comment"]],
+          body: db.loanPayments.map(p => {
+            const ln = db.loans.find(l => l.Loan_ID === p.Loan_ID);
+            return [p.Payment_Date, ln ? ln.Loan_Name : p.Loan_ID, fmt(p.Amount_Paid), p.Comment || "-"];
+          }),
+          theme: "grid",
+          headStyles: { fillColor: [15, 118, 110], fontSize: 8 },
+          styles: { fontSize: 8 }
+        });
+      }
+    }
+
+    const fileMap = {
+      monthly: `Monthly_Statement_${ym}.pdf`,
+      occasions: `Occasion_Plan_${todayStr()}.pdf`,
+      loans: `Loan_Statement_${todayStr()}.pdf`,
+      summary: `Executive_Financial_Summary_${todayStr()}.pdf`
+    };
+    doc.save(fileMap[reportType] || "Financial_Report.pdf");
+    showToast("PDF downloaded");
+  }
+
+  // =========================================================================
+  // 11. RENDER ALL USER VIEWS
+  // =========================================================================
+  function renderAllUserViews() {
     renderSalaryView();
     renderOccasionsView();
     renderLoansView();
@@ -1418,13 +2346,12 @@
     const savPct = savTarget > 0 ? Math.min(100, Math.round((savActual / savTarget) * 100)) : 0;
 
     document.getElementById("salKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Salary (${ym})</div><div class="val">${fmt(totSalary)}</div><div class="sub">${mSals.length} income source(s)</div></div>
-      <div class="kpi"><div class="lbl">Total Contributed</div><div class="val">${fmt(totAlloc)}</div><div class="sub">${mAllocs.length} bucket(s)</div></div>
-      <div class="kpi ${unallocated < 0 ? "danger" : ""}"><div class="lbl">Unallocated Balance</div><div class="val">${fmt(unallocated)}</div><div class="sub">${unallocated < 0 ? "Over-allocated!" : "Available to assign"}</div></div>
-      <div class="kpi"><div class="lbl">Savings Goal (${savPct}%)</div><div class="val">${fmt(savActual)}</div><div class="sub">Target: ${fmt(savTarget)}</div></div>
+      <div class="kpi"><div class="lbl">Total Income</div><div class="val">${fmt(totSalary)}</div><div class="sub">${mSals.length} source(s)</div></div>
+      <div class="kpi"><div class="lbl">Allocated</div><div class="val">${fmt(totAlloc)}</div><div class="sub">${mAllocs.length} item(s)</div></div>
+      <div class="kpi ${unallocated < 0 ? "danger" : ""}"><div class="lbl">Unallocated</div><div class="val">${fmt(unallocated)}</div><div class="sub">${unallocated < 0 ? "Over-allocated" : "Available"}</div></div>
+      <div class="kpi"><div class="lbl">Savings (${savPct}%)</div><div class="val">${fmt(savActual)}</div><div class="sub">Goal: ${fmt(savTarget)}</div></div>
     `;
 
-    // Salaries Table
     document.getElementById("salariesTable").innerHTML = mSals.length ? `
       <table>
         <thead><tr><th>Source</th><th>Date</th><th>Amount</th><th>Notes</th><th>Actions</th></tr></thead>
@@ -1437,44 +2364,42 @@
               <td>${esc(s.Notes)}</td>
               <td class="actions-cell">
                 <button class="btn btn-xs btn-outline" onclick="openSalaryModal('${s.ID}')">Edit</button>
-                <button class="btn btn-xs btn-danger" onclick="deleteSalary('${s.ID}')">Del</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteSalary('${s.ID}')">Delete</button>
               </td>
             </tr>
           `).join("")}
         </tbody>
       </table>
-    ` : `<div class="empty-state">No salaries recorded for ${ym}. Tap <strong>+ Add Salary / Income</strong>.</div>`;
+    ` : `<div class="empty-state">No income recorded for ${ym}.</div>`;
 
-    // Allocations Table
     document.getElementById("allocTable").innerHTML = mAllocs.length ? `
       <table>
-        <thead><tr><th>Bucket / Task</th><th>Type</th><th>Allocated</th><th>Used / Saved</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Item</th><th>Type</th><th>Target</th><th>Actual</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           ${mAllocs.map(a => {
             const bCls = a.Status === "Achieved" ? "b-green" : a.Status === "In Progress" ? "b-yellow" : "b-teal";
             return `
               <tr>
-                <td><strong>${esc(a.Category_Name)}</strong><br><small style="color:var(--muted)">${esc(a.Notes)}</small></td>
+                <td><strong>${esc(a.Category_Name)}</strong><br><small style="color:var(--slate-500)">${esc(a.Notes)}</small></td>
                 <td><span class="badge b-teal">${esc(a.Bucket_Type)}</span></td>
                 <td>${fmt(a.Allocated_Amount)}</td>
                 <td><strong>${fmt(a.Actual_Used)}</strong></td>
                 <td><span class="badge ${bCls}">${esc(a.Status)}</span></td>
                 <td class="actions-cell">
                   <button class="btn btn-xs btn-outline" onclick="openAllocModal('${a.ID}')">Edit</button>
-                  <button class="btn btn-xs btn-danger" onclick="deleteAlloc('${a.ID}')">Del</button>
+                  <button class="btn btn-xs btn-danger" onclick="deleteAlloc('${a.ID}')">Delete</button>
                 </td>
               </tr>
             `;
           }).join("")}
         </tbody>
       </table>
-    ` : `<div class="empty-state">No contributions set for ${ym}. Tap <strong>+ Add Contribution</strong> to allocate bills & savings.</div>`;
+    ` : `<div class="empty-state">No allocations configured for ${ym}.</div>`;
 
-    // History Table
     const sortedHist = [...db.monthlyHistory].sort((a, b) => String(b.Month).localeCompare(String(a.Month)));
     document.getElementById("historyTable").innerHTML = sortedHist.length ? `
       <table>
-        <thead><tr><th>Month</th><th>Salary</th><th>Expenses</th><th>Savings</th><th>Goal</th><th>Notes</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Period</th><th>Income</th><th>Expenses</th><th>Savings</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead>
         <tbody>
           ${sortedHist.map(h => `
             <tr>
@@ -1486,13 +2411,13 @@
               <td>${esc(h.Notes)}</td>
               <td class="actions-cell">
                 <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal('${h.ID}')">Edit</button>
-                <button class="btn btn-xs btn-danger" onclick="deleteHistory('${h.ID}')">Del</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteHistory('${h.ID}')">Delete</button>
               </td>
             </tr>
           `).join("")}
         </tbody>
       </table>
-    ` : `<div class="empty-state">No archived months yet. Tap <strong>✓ Save Month to History</strong> once your month is complete.</div>`;
+    ` : `<div class="empty-state">No monthly history archived yet.</div>`;
   }
 
   function renderOccasionsView() {
@@ -1503,13 +2428,13 @@
     document.getElementById("occKpis").innerHTML = `
       <div class="kpi"><div class="lbl">Occasions</div><div class="val">${db.occasions.length}</div></div>
       <div class="kpi"><div class="lbl">Total Budget</div><div class="val">${fmt(totOccBudget)}</div></div>
-      <div class="kpi"><div class="lbl">Total Executed</div><div class="val">${fmt(totOccPaid)}</div></div>
-      <div class="kpi ${totOccRem < 0 ? "danger" : ""}"><div class="lbl">Remaining Budget</div><div class="val">${fmt(totOccRem)}</div></div>
+      <div class="kpi"><div class="lbl">Executed</div><div class="val">${fmt(totOccPaid)}</div></div>
+      <div class="kpi ${totOccRem < 0 ? "danger" : ""}"><div class="lbl">Remaining</div><div class="val">${fmt(totOccRem)}</div></div>
     `;
 
     const container = document.getElementById("occasionsContainer");
     if (!db.occasions.length) {
-      container.innerHTML = `<div class="empty-state">No occasions planned yet. Tap <strong>+ New Occasion</strong> to set a budget first.</div>`;
+      container.innerHTML = `<div class="empty-state">No occasions planned. Select <strong>New Occasion</strong> to begin.</div>`;
       return;
     }
 
@@ -1524,13 +2449,13 @@
           <div class="item-box-top">
             <div>
               <div class="item-title">${esc(occ.Occasion_Name)} <span class="badge b-teal">${esc(occ.Status)}</span></div>
-              <div class="item-meta">Date: ${esc(occ.Event_Date)} • Budget: <strong>${fmt(occ.Total_Budget)}</strong> • Planned: ${fmt(plannedSum)} • Spent: <strong>${fmt(paidSum)}</strong> (${pct}%)</div>
+              <div class="item-meta">Date: ${esc(occ.Event_Date)} | Budget: <strong>${fmt(occ.Total_Budget)}</strong> | Planned: ${fmt(plannedSum)} | Paid: <strong>${fmt(paidSum)}</strong> (${pct}%)</div>
               ${occ.Notes ? `<div class="item-meta">${esc(occ.Notes)}</div>` : ""}
             </div>
             <div class="actions-cell">
-              <button class="btn btn-xs btn-accent" onclick="openOccExpenseModal('${occ.Occasion_ID}')">+ Expense</button>
+              <button class="btn btn-xs btn-accent" onclick="openOccExpenseModal('${occ.Occasion_ID}')">Add Expense</button>
               <button class="btn btn-xs btn-outline" onclick="openOccasionModal('${occ.Occasion_ID}')">Edit</button>
-              <button class="btn btn-xs btn-danger" onclick="deleteOccasion('${occ.Occasion_ID}')">Del</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteOccasion('${occ.Occasion_ID}')">Delete</button>
             </div>
           </div>
           <div class="pbar"><div class="pfill ${paidSum > Number(occ.Total_Budget) ? "over" : pct >= 100 ? "done" : ""}" style="width:${pct}%"></div></div>
@@ -1538,13 +2463,13 @@
           ${items.length ? `
             <div class="table-wrap" style="margin-top:0.75rem;">
               <table>
-                <thead><tr><th>Planned Item</th><th>Planned</th><th>Paid</th><th>Status</th><th>Execute / Manage</th></tr></thead>
+                <thead><tr><th>Item</th><th>Planned</th><th>Paid</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
                   ${items.map(e => {
                     const bCls = e.Status === "Completed" ? "b-green" : e.Status === "Partial" ? "b-yellow" : "b-teal";
                     return `
                       <tr>
-                        <td><strong>${esc(e.Item_Name)}</strong><br><small style="color:var(--muted)">${esc(e.Notes)}</small></td>
+                        <td><strong>${esc(e.Item_Name)}</strong><br><small style="color:var(--slate-500)">${esc(e.Notes)}</small></td>
                         <td>${fmt(e.Planned_Amount)}</td>
                         <td><strong>${fmt(e.Paid_Amount)}</strong></td>
                         <td><span class="badge ${bCls}">${esc(e.Status)}</span></td>
@@ -1554,7 +2479,7 @@
                             <button class="btn btn-xs btn-success" onclick="openExecuteExpenseModal('${e.Expense_ID}', 'full')">Full</button>
                           ` : ""}
                           <button class="btn btn-xs btn-outline" onclick="openOccExpenseModal('${occ.Occasion_ID}', '${e.Expense_ID}')">Edit</button>
-                          <button class="btn btn-xs btn-danger" onclick="deleteOccExpense('${e.Expense_ID}')">Del</button>
+                          <button class="btn btn-xs btn-danger" onclick="deleteOccExpense('${e.Expense_ID}')">Delete</button>
                         </td>
                       </tr>
                     `;
@@ -1562,7 +2487,7 @@
                 </tbody>
               </table>
             </div>
-          ` : `<div style="font-size:0.78rem; color:var(--muted); margin-top:0.6rem;">No planned expense items yet. Tap <strong>+ Expense</strong> above.</div>`}
+          ` : `<div style="font-size:0.77rem; color:var(--slate-500); margin-top:0.6rem;">No expense items added yet.</div>`}
         </div>
       `;
     }).join("");
@@ -1575,15 +2500,15 @@
     const monthlyCommitment = db.loans.filter(l => l.Status !== "Settled").reduce((s, l) => s + Number(l.Installment_Amount || 0), 0);
 
     document.getElementById("loanKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Principal</div><div class="val">${fmt(totPrincipal)}</div></div>
+      <div class="kpi"><div class="lbl">Principal</div><div class="val">${fmt(totPrincipal)}</div></div>
       <div class="kpi"><div class="lbl">Total Paid</div><div class="val">${fmt(totPaid)}</div></div>
-      <div class="kpi warn"><div class="lbl">Remaining Balance</div><div class="val">${fmt(totRem)}</div></div>
+      <div class="kpi warn"><div class="lbl">Balance</div><div class="val">${fmt(totRem)}</div></div>
       <div class="kpi"><div class="lbl">Monthly Due</div><div class="val">${fmt(monthlyCommitment)}</div></div>
     `;
 
     const container = document.getElementById("loansContainer");
     if (!db.loans.length) {
-      container.innerHTML = `<div class="empty-state">No loans configured. Tap <strong>+ Setup New Loan</strong> to add one.</div>`;
+      container.innerHTML = `<div class="empty-state">No loan facilities configured.</div>`;
     } else {
       container.innerHTML = db.loans.map(ln => {
         const rem = Math.max(0, Number(ln.Total_Amount) - Number(ln.Amount_Paid));
@@ -1595,17 +2520,13 @@
             <div class="item-box-top">
               <div>
                 <div class="item-title">${esc(ln.Loan_Name)} <span class="badge ${isSettled ? "b-green" : "b-yellow"}">${isSettled ? "Settled" : "Active"}</span></div>
-                <div class="item-meta">
-                  Monthly Installment: <strong>${fmt(ln.Installment_Amount)}</strong> • Progress: <strong>${ln.Paid_Installments}/${ln.Total_Installments}</strong> • Next Due: <strong>${esc(ln.Next_Due_Date)}</strong>
-                </div>
-                <div class="item-meta">
-                  Total: ${fmt(ln.Total_Amount)} • Paid: ${fmt(ln.Amount_Paid)} • Remaining: <strong style="color:var(--primary)">${fmt(rem)}</strong>
-                </div>
+                <div class="item-meta">Installment: <strong>${fmt(ln.Installment_Amount)}</strong> | Progress: <strong>${ln.Paid_Installments}/${ln.Total_Installments}</strong> | Next Due: <strong>${esc(ln.Next_Due_Date)}</strong></div>
+                <div class="item-meta">Principal: ${fmt(ln.Total_Amount)} | Paid: ${fmt(ln.Amount_Paid)} | Remaining: <strong>${fmt(rem)}</strong></div>
               </div>
               <div class="actions-cell">
-                ${!isSettled ? `<button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">✓ Mark Done</button>` : ""}
+                ${!isSettled ? `<button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">Mark Done</button>` : ""}
                 <button class="btn btn-xs btn-outline" onclick="openLoanModal('${ln.Loan_ID}')">Edit</button>
-                <button class="btn btn-xs btn-danger" onclick="deleteLoan('${ln.Loan_ID}')">Del</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteLoan('${ln.Loan_ID}')">Delete</button>
               </div>
             </div>
             <div class="pbar"><div class="pfill ${isSettled ? "done" : ""}" style="width:${pct}%"></div></div>
@@ -1614,11 +2535,10 @@
       }).join("");
     }
 
-    // Payments Ledger
     const sortedPays = [...db.loanPayments].reverse();
     document.getElementById("loanPaymentsTable").innerHTML = sortedPays.length ? `
       <table>
-        <thead><tr><th>Date</th><th>Loan</th><th>Paid</th><th>Comment</th><th>Action</th></tr></thead>
+        <thead><tr><th>Date</th><th>Facility</th><th>Paid</th><th>Comment</th><th>Action</th></tr></thead>
         <tbody>
           ${sortedPays.map(p => {
             const ln = db.loans.find(l => l.Loan_ID === p.Loan_ID);
@@ -1628,13 +2548,13 @@
                 <td><strong>${esc(ln ? ln.Loan_Name : p.Loan_ID)}</strong></td>
                 <td><strong>${fmt(p.Amount_Paid)}</strong></td>
                 <td>${esc(p.Comment)}</td>
-                <td><button class="btn btn-xs btn-danger" onclick="deleteLoanPayment('${p.Payment_ID}')">Undo</button></td>
+                <td><button class="btn btn-xs btn-danger" onclick="deleteLoanPayment('${p.Payment_ID}')">Revert</button></td>
               </tr>
             `;
           }).join("")}
         </tbody>
       </table>
-    ` : `<div class="empty-state">No installments marked done yet.</div>`;
+    ` : `<div class="empty-state">No installment payments recorded yet.</div>`;
   }
 
   function renderCustomView() {
@@ -1643,7 +2563,7 @@
 
     if (!db.customModules.length) {
       selector.innerHTML = "";
-      area.innerHTML = `<div class="card"><div class="empty-state">No custom modules created yet. Tap <strong>+ Create New Module</strong> to build your own table with custom columns.</div></div>`;
+      area.innerHTML = `<div class="card"><div class="empty-state">No custom modules created. Select <strong>New Module</strong> to define custom columns.</div></div>`;
       return;
     }
 
@@ -1661,11 +2581,11 @@
     area.innerHTML = `
       <div class="card">
         <div class="card-hdr">
-          <h2>📋 ${esc(mod.Module_Name)}</h2>
+          <h2>${esc(mod.Module_Name)}</h2>
           <div class="actions-cell">
-            <button class="btn btn-xs btn-accent" onclick="openCustomRowModal('${mod.Module_ID}')">+ Add Row</button>
+            <button class="btn btn-xs btn-accent" onclick="openCustomRowModal('${mod.Module_ID}')">Add Entry</button>
             <button class="btn btn-xs btn-outline" onclick="openNewModuleModal('${mod.Module_ID}')">Columns</button>
-            <button class="btn btn-xs btn-danger" onclick="deleteCustomModule('${mod.Module_ID}')">Delete Module</button>
+            <button class="btn btn-xs btn-danger" onclick="deleteCustomModule('${mod.Module_ID}')">Delete</button>
           </div>
         </div>
         ${mod.Rows.length ? `
@@ -1683,14 +2603,14 @@
                     ${mod.Columns.map(c => `<td>${esc(r[c] ?? "")}</td>`).join("")}
                     <td class="actions-cell">
                       <button class="btn btn-xs btn-outline" onclick="openCustomRowModal('${mod.Module_ID}', ${rIdx})">Edit</button>
-                      <button class="btn btn-xs btn-danger" onclick="deleteCustomRow('${mod.Module_ID}', ${rIdx})">Del</button>
+                      <button class="btn btn-xs btn-danger" onclick="deleteCustomRow('${mod.Module_ID}', ${rIdx})">Delete</button>
                     </td>
                   </tr>
                 `).join("")}
               </tbody>
             </table>
           </div>
-        ` : `<div class="empty-state">No records in ${esc(mod.Module_Name)} yet. Tap <strong>+ Add Row</strong>.</div>`}
+        ` : `<div class="empty-state">No entries recorded in ${esc(mod.Module_Name)}.</div>`}
       </div>
     `;
   }
@@ -1703,10 +2623,10 @@
     const loanRem = Math.max(0, db.loans.reduce((s, l) => s + Number(l.Total_Amount || 0), 0) - db.loans.reduce((s, l) => s + Number(l.Amount_Paid || 0), 0));
 
     document.getElementById("ovKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">${ym} Salary</div><div class="val">${fmt(totSal)}</div></div>
+      <div class="kpi"><div class="lbl">${ym} Income</div><div class="val">${fmt(totSal)}</div></div>
       <div class="kpi"><div class="lbl">${ym} Savings</div><div class="val">${fmt(savActual)}</div></div>
-      <div class="kpi"><div class="lbl">Occasion Budget Left</div><div class="val">${fmt(occRem)}</div></div>
-      <div class="kpi warn"><div class="lbl">Total Loan Debt</div><div class="val">${fmt(loanRem)}</div></div>
+      <div class="kpi"><div class="lbl">Occasion Balance</div><div class="val">${fmt(occRem)}</div></div>
+      <div class="kpi warn"><div class="lbl">Loan Debt</div><div class="val">${fmt(loanRem)}</div></div>
     `;
 
     const activeLoans = db.loans.filter(l => l.Status !== "Settled" && Number(l.Total_Amount) > Number(l.Amount_Paid));
@@ -1715,12 +2635,12 @@
         <div class="item-box-top">
           <div>
             <div class="item-title">${esc(ln.Loan_Name)}</div>
-            <div class="item-meta">Installment: <strong>${fmt(ln.Installment_Amount)}</strong> • Due: ${esc(ln.Next_Due_Date)} • Rem: ${fmt(Number(ln.Total_Amount) - Number(ln.Amount_Paid))}</div>
+            <div class="item-meta">Installment: <strong>${fmt(ln.Installment_Amount)}</strong> | Due: ${esc(ln.Next_Due_Date)} | Balance: ${fmt(Number(ln.Total_Amount) - Number(ln.Amount_Paid))}</div>
           </div>
-          <button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">✓ Mark Done</button>
+          <button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">Mark Done</button>
         </div>
       </div>
-    `).join("") : `<div class="empty-state">All loans settled!</div>`;
+    `).join("") : `<div class="empty-state">No active loan installments due.</div>`;
 
     document.getElementById("ovOccasionsList").innerHTML = db.occasions.length ? db.occasions.map(occ => {
       const paid = db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID).reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
@@ -1730,19 +2650,19 @@
           <div class="item-box-top">
             <div>
               <div class="item-title">${esc(occ.Occasion_Name)}</div>
-              <div class="item-meta">Spent ${fmt(paid)} of ${fmt(occ.Total_Budget)} (${pct}%)</div>
+              <div class="item-meta">Executed ${fmt(paid)} of ${fmt(occ.Total_Budget)} (${pct}%)</div>
             </div>
             <span class="badge b-teal">${esc(occ.Event_Date)}</span>
           </div>
           <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
         </div>
       `;
-    }).join("") : `<div class="empty-state">No occasions planned yet.</div>`;
+    }).join("") : `<div class="empty-state">No active occasion plans.</div>`;
 
     const recentHist = [...db.monthlyHistory].sort((a, b) => String(b.Month).localeCompare(String(a.Month))).slice(0, 4);
     document.getElementById("ovHistoryTable").innerHTML = recentHist.length ? `
       <table>
-        <thead><tr><th>Month</th><th>Salary</th><th>Expenses</th><th>Savings</th><th>Status</th></tr></thead>
+        <thead><tr><th>Period</th><th>Income</th><th>Expenses</th><th>Savings</th><th>Status</th></tr></thead>
         <tbody>
           ${recentHist.map(h => `
             <tr>
@@ -1755,11 +2675,26 @@
           `).join("")}
         </tbody>
       </table>
-    ` : `<div class="empty-state">No monthly history archived yet.</div>`;
+    ` : `<div class="empty-state">No historical monthly records yet.</div>`;
   }
 
-  // Boot
-  loadDatabase();
+  // =========================================================================
+  // 12. SESSION RESTORATION ON PAGE REFRESH (SILENT AUTO-SYNC)
+  // =========================================================================
+  (async function initApp() {
+    const savedSess = sessionStorage.getItem("ws_session");
+    const savedKey = localStorage.getItem("ws_repo_key") || "";
+    if (savedSess && savedKey) {
+      try {
+        currentSession = JSON.parse(savedSess);
+        activePat = savedKey;
+        await fetchWorkbookSilent(savedKey);
+        enterWorkspace();
+      } catch (_) {
+        sessionStorage.removeItem("ws_session");
+      }
+    }
+  })();
 </script>
 </body>
 </html>
