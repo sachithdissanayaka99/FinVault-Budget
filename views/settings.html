@@ -1,0 +1,64 @@
+<div class="app-body">
+  <div class="container">
+    <!-- Live Remaining Capacity Strip -->
+    <div class="kpi-grid" id="settingsCapacityKpis"></div>
+
+    <!-- Settings Section Switcher -->
+    <div class="card" style="padding:0.75rem;">
+      <div style="display:flex; gap:0.45rem; flex-wrap:wrap;" id="settingsTabBar">
+        <button class="btn btn-xs" data-settings-tab="incomes">Income Sources</button>
+        <button class="btn btn-xs btn-outline" data-settings-tab="allocations">Allocations</button>
+        <button class="btn btn-xs btn-outline" data-settings-tab="occasions">Occasion Budgets</button>
+        <button class="btn btn-xs btn-outline" data-settings-tab="loans">Loan Facilities</button>
+      </div>
+    </div>
+
+    <!-- 1. Income Sources Configuration -->
+    <div id="settings-sec-incomes" class="card">
+      <div class="card-hdr">
+        <div>
+          <h2>Primary &amp; Secondary Incomes</h2>
+          <div class="item-meta">Configure recurring monthly or daily income streams and cycle reset dates.</div>
+        </div>
+        <button class="btn btn-xs btn-accent" id="addIncomeSettingBtn">Add Income</button>
+      </div>
+      <div class="table-wrap" id="settingsIncomesTable"></div>
+    </div>
+
+    <!-- 2. Recurring Allocations Configuration -->
+    <div id="settings-sec-allocations" class="card hidden">
+      <div class="card-hdr">
+        <div>
+          <h2>Recurring Allocations &amp; Contributions</h2>
+          <div class="item-meta">Total allocations cannot exceed your available monthly income capacity.</div>
+        </div>
+        <button class="btn btn-xs btn-accent" id="addAllocSettingBtn">Add Allocation</button>
+      </div>
+      <div class="table-wrap" id="settingsAllocTable"></div>
+    </div>
+
+    <!-- 3. Occasion & Trip Budgets Configuration -->
+    <div id="settings-sec-occasions" class="card hidden">
+      <div class="card-hdr">
+        <div>
+          <h2>Occasion &amp; Trip Budget Plans</h2>
+          <div class="item-meta">Allocate funds from unallocated capacity toward planned events or trips.</div>
+        </div>
+        <button class="btn btn-xs btn-accent" id="addOccasionSettingBtn">New Occasion</button>
+      </div>
+      <div id="settingsOccasionsList"></div>
+    </div>
+
+    <!-- 4. Loan Facilities Configuration -->
+    <div id="settings-sec-loans" class="card hidden">
+      <div class="card-hdr">
+        <div>
+          <h2>Loan Facilities &amp; Monthly Installments</h2>
+          <div class="item-meta">Monthly installment commitments must fit within remaining unallocated capacity.</div>
+        </div>
+        <button class="btn btn-xs btn-accent" id="addLoanSettingBtn">New Loan</button>
+      </div>
+      <div class="table-wrap" id="settingsLoansTable"></div>
+    </div>
+  </div>
+</div>
