@@ -1,0 +1,31 @@
+<div class="app-body">
+  <div class="container">
+    <div class="kpi-grid" id="allocKpis"></div>
+
+    <!-- Current Active Cycle Execution (Full/Partial Settle & Pause/Resume) -->
+    <div class="card">
+      <div class="card-hdr">
+        <div>
+          <h2>Current Cycle Allocations</h2>
+          <div class="item-meta" id="activeCycleWindowLabel">Cycle period loading...</div>
+        </div>
+        <button class="btn btn-xs btn-outline" data-open-settings="allocations">Configure in Settings</button>
+      </div>
+      <div id="allocExecutionList"></div>
+    </div>
+
+    <!-- Archived Cycle History with Month & Date Range Filters -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Cycle Achievement History</h2>
+      </div>
+      <div class="filter-bar">
+        <input type="month" id="histFilterMonth" aria-label="Filter by Month" />
+        <input type="date" id="histFilterFrom" aria-label="From Date" />
+        <input type="date" id="histFilterTo" aria-label="To Date" />
+        <button class="btn btn-xs btn-outline" id="histFilterClearBtn">Reset Filters</button>
+      </div>
+      <div class="table-wrap" id="allocHistoryTable"></div>
+    </div>
+  </div>
+</div>
