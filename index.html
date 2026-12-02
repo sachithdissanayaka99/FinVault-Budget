@@ -2,227 +2,391 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Budget & Financial Manager</title>
-  <!-- SheetJS for reading & writing real .xlsx files -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FinVault — Personal Budget & Wealth Suite</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --primary: #1e3a3a;
-      --accent: #2e5a5a;
-      --bg: #f4f7f7;
+      --primary: #0f3d3e;
+      --primary-light: #16595b;
+      --accent: #0d9488;
+      --accent-soft: #ccfbf1;
+      --bg: #f1f5f9;
       --card: #ffffff;
-      --text: #1e293b;
+      --text: #0f172a;
       --muted: #64748b;
-      --border: #cbd5e1;
-      --success: #166534;
+      --border: #e2e8f0;
+      --success: #15803d;
       --success-bg: #dcfce7;
-      --warn: #854d0e;
-      --warn-bg: #fef9c3;
-      --danger: #991b1b;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
       --danger-bg: #fee2e2;
-    }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 3rem; }
-    header { background: var(--primary); color: #fff; padding: 1rem 1.25rem; }
-    header h1 { margin: 0; font-size: 1.25rem; }
-    header p { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.85; }
-    .container { max-width: 960px; margin: 1rem auto; padding: 0 0.75rem; }
-    
-    /* Connection Bar */
-    .conn-bar {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 0.85rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
-    }
-    .conn-bar input { flex: 1; min-width: 180px; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; }
-    button {
-      background: var(--accent); color: #fff; border: none; border-radius: 6px;
-      padding: 0.55rem 0.9rem; font-weight: 600; cursor: pointer; font-size: 0.88rem;
-    }
-    button:hover { opacity: 0.92; }
-    button.secondary { background: #475569; }
-    button.success-btn { background: #15803d; }
-    button.sm { padding: 0.3rem 0.6rem; font-size: 0.78rem; }
-
-    /* Status Banner */
-    #statusBanner {
-      padding: 0.65rem 0.9rem; border-radius: 8px; margin-bottom: 1rem;
-      background: #e2e8f0; font-size: 0.88rem; font-weight: 500;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
     }
 
-    /* Tabs */
-    .tabs { display: flex; gap: 0.4rem; overflow-x: auto; margin-bottom: 1rem; }
-    .tab-btn {
-      background: #e2e8f0; color: var(--text); border-radius: 8px; padding: 0.6rem 1rem;
-      white-space: nowrap; font-weight: 600;
-    }
-    .tab-btn.active { background: var(--primary); color: #fff; }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
 
-    /* KPI Cards */
+    /* Top App Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: #fff; padding: 0.85rem 1rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 0.6rem; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,0.15);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand small { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; opacity: 0.88; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; display: inline-block; }
+    .dot.ok { background: #34d399; }
+    .dot.err { background: #f87171; }
+
+    .top-actions { display: flex; gap: 0.4rem; }
+    .icon-btn {
+      background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px; padding: 0.45rem 0.65rem; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.97); }
+
+    /* Container */
+    .container { max-width: 980px; margin: 0 auto; padding: 0.85rem; }
+
+    /* Toast / Sync Strip */
+    .sync-strip {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.55rem 0.85rem; margin-bottom: 0.85rem; font-size: 0.8rem;
+      display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+      box-shadow: var(--shadow);
+    }
+    .sync-strip.err { background: var(--danger-bg); color: var(--danger); border-color: #fecaca; }
+
+    /* Bottom Mobile Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: #fff; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 0.35rem 0.25rem env(safe-area-inset-bottom, 0.4rem);
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .nav-item {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; padding: 0.35rem 0.2rem; font-size: 0.68rem; font-weight: 600; cursor: pointer;
+      border-radius: 10px;
+    }
+    .nav-item span.ico { font-size: 1.15rem; line-height: 1.2; }
+    .nav-item.active { color: var(--primary); background: #f0fdfa; }
+
+    .view { display: none; }
+    .view.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* KPI Grid */
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 0.75rem; margin-bottom: 1rem;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; margin-bottom: 0.9rem;
+    }
+    @media (min-width: 680px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
     }
     .kpi {
-      background: var(--card); border: 1px solid var(--border); border-bottom: 3px solid var(--primary);
-      border-radius: 8px; padding: 0.75rem;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 0.85rem; box-shadow: var(--shadow); position: relative; overflow: hidden;
     }
-    .kpi .lbl { font-size: 0.75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
-    .kpi .val { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 0.25rem; }
+    .kpi::after {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent);
+    }
+    .kpi.warn::after { background: #f59e0b; }
+    .kpi.danger::after { background: #ef4444; }
+    .kpi .lbl { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi .val { font-size: 1.15rem; font-weight: 800; color: var(--text); margin-top: 0.25rem; word-break: break-word; }
+    .kpi .sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
 
-    /* Cards & Forms */
+    /* Cards & Section Headers */
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 1rem; margin-bottom: 1rem;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1rem; margin-bottom: 0.9rem; box-shadow: var(--shadow);
     }
-    .card h3 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--primary); }
-    .form-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem;
+    .card-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      margin-bottom: 0.85rem; flex-wrap: wrap;
     }
-    input, select {
-      width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;
-    }
+    .card-hdr h2 { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--primary); }
 
-    /* Tables */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 0.55rem 0.5rem; text-align: left; }
-    th { background: #f1f5f9; font-weight: 700; color: var(--primary); white-space: nowrap; }
+    /* Controls & Inputs */
+    .btn {
+      background: var(--primary); color: #fff; border: none; border-radius: 10px;
+      padding: 0.55rem 0.9rem; font-size: 0.83rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-accent { background: var(--accent); }
+    .btn-success { background: var(--success); }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn); }
+    .btn-xs { padding: 0.32rem 0.55rem; font-size: 0.74rem; border-radius: 7px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 0.65rem; }
+    @media (min-width: 640px) {
+      .form-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .field label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select, textarea {
+      width: 100%; padding: 0.58rem 0.7rem; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 0.9rem; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,148,136,0.12); }
+
+    /* Month Bar */
+    .month-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 0.7rem 0.9rem; margin-bottom: 0.9rem; display: flex; align-items: center;
+      justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; box-shadow: var(--shadow);
+    }
+    .month-bar input[type="month"] { width: auto; font-weight: 700; color: var(--primary); }
+
+    /* Progress Bar */
+    .pbar { background: #e2e8f0; border-radius: 999px; height: 8px; width: 100%; overflow: hidden; margin-top: 6px; }
+    .pfill { background: var(--accent); height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .pfill.over { background: #ef4444; }
+    .pfill.done { background: #16a34a; }
+
+    /* Badges */
     .badge {
-      padding: 0.2rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; display: inline-block;
+      padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      display: inline-block; white-space: nowrap;
     }
     .b-green { background: var(--success-bg); color: var(--success); }
     .b-yellow { background: var(--warn-bg); color: var(--warn); }
     .b-red { background: var(--danger-bg); color: var(--danger); }
-    .progress-bg { background: #e2e8f0; border-radius: 999px; height: 8px; width: 100%; overflow: hidden; margin-top: 4px; }
-    .progress-fill { background: var(--accent); height: 100%; transition: width 0.3s; }
+    .b-teal { background: var(--accent-soft); color: var(--primary); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -0.25rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; font-size: 0.73rem; text-transform: uppercase; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .actions-cell { display: flex; gap: 0.3rem; flex-wrap: nowrap; }
+
+    /* Occasion & Loan Cards */
+    .item-box {
+      border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem; margin-bottom: 0.75rem;
+      background: #fcfdfd;
+    }
+    .item-box-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; }
+    .item-title { font-weight: 700; font-size: 0.95rem; color: var(--text); }
+    .item-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    /* Slide-Up Modal (Mobile Friendly) */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 100;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 1rem; }
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      background: #fff; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+      border-radius: 20px 20px 0 0; padding: 1.15rem; box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
+      animation: slideUp 0.2s ease;
+    }
+    @media (min-width: 640px) {
+      .modal-sheet { border-radius: 16px; }
+    }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; }
+    .modal-hdr h3 { margin: 0; font-size: 1.05rem; color: var(--primary); }
+    .close-x { background: #f1f5f9; border: none; width: 30px; height: 30px; border-radius: 50%; font-weight: 700; cursor: pointer; }
+
+    .empty-state { text-align: center; padding: 1.5rem 0.5rem; color: var(--muted); font-size: 0.85rem; }
   </style>
 </head>
 <body>
 
-<header>
-  <h1>Budget & Financial Manager</h1>
-  <p>Powered by GitHub Pages + Excel (.xlsx) Database</p>
+<!-- TOP HEADER -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon">F</div>
+    <div>
+      <h1>FinVault Budget</h1>
+      <small><span class="dot" id="connDot"></span><span id="connLabel">Connecting...</span></small>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" onclick="loadDatabase()">↻ Sync</button>
+    <button class="icon-btn" onclick="downloadExcel()">⬇ .xlsx</button>
+    <button class="icon-btn" onclick="openTokenModal()">⚙ Setup</button>
+  </div>
 </header>
 
 <div class="container">
-  <!-- GitHub Auth & Database Controls -->
-  <div class="conn-bar">
-    <input type="password" id="ghToken" placeholder="Paste Fine-Grained GitHub Token (PAT)" />
-    <button onclick="saveToken()">Save Token</button>
-    <button class="secondary" onclick="loadDatabase()">Refresh</button>
-    <button class="success-btn" onclick="downloadExcelCopy()">Download .xlsx</button>
+  <div class="sync-strip" id="statusStrip">
+    <span id="statusText">Initializing workspace...</span>
+    <span id="repoBadge" style="font-weight:700; color:var(--primary);"></span>
   </div>
 
-  <div id="statusBanner">Connecting to repository...</div>
-
-  <!-- Navigation Tabs -->
-  <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('dashTab', this)">Dashboard</button>
-    <button class="tab-btn" onclick="switchTab('salaryTab', this)">1. Salary & Savings</button>
-    <button class="tab-btn" onclick="switchTab('taskTab', this)">2. Task Budget</button>
-    <button class="tab-btn" onclick="switchTab('loanTab', this)">3. Loan Tracker</button>
-  </div>
-
-  <!-- TAB 0: DASHBOARD -->
-  <div id="dashTab" class="tab-panel active">
-    <div class="kpi-grid" id="dashKpis"></div>
-    <div class="card">
-      <h3>Quick Overview</h3>
-      <p style="font-size:0.9rem; color:var(--muted); margin:0;">
-        Every change you save updates <strong>budget_database.xlsx</strong> directly inside your GitHub repository.
-        Use <strong>Download .xlsx</strong> anytime to open the full multi-sheet Excel workbook on your phone or PC.
-      </p>
-    </div>
-  </div>
-
-  <!-- TAB 1: SALARY & SAVINGS -->
-  <div id="salaryTab" class="tab-panel">
-    <div class="kpi-grid" id="salaryKpis"></div>
+  <!-- ==================== 1. OVERVIEW TAB ==================== -->
+  <section id="view-overview" class="view active">
+    <div class="kpi-grid" id="ovKpis"></div>
 
     <div class="card">
-      <h3>Set Monthly Savings Goal</h3>
-      <div style="display:flex; gap:0.5rem; max-width:360px;">
-        <input type="number" id="savingsGoalInput" placeholder="Target Savings Amount" />
-        <button onclick="updateSavingsGoal()">Update Goal</button>
+      <div class="card-hdr">
+        <h2>📅 Upcoming Monthly Loan Installments</h2>
+        <button class="btn btn-xs btn-outline" onclick="goTab('loans')">Manage Loans →</button>
       </div>
+      <div id="ovLoansList"></div>
     </div>
 
     <div class="card">
-      <h3>Add Income or Expense</h3>
-      <div class="form-grid">
-        <input type="date" id="salDate" />
-        <select id="salType">
-          <option value="Income">Income</option>
-          <option value="Expense">Expense</option>
-        </select>
-        <input type="text" id="salCategory" placeholder="Category (e.g. Salary, Rent)" />
-        <input type="number" id="salAmount" placeholder="Amount" />
-        <select id="salStatus">
-          <option value="Completed">Completed</option>
-          <option value="Pending">Pending</option>
-        </select>
-        <input type="text" id="salNotes" placeholder="Notes" />
+      <div class="card-hdr">
+        <h2>🎯 Active Occasion Budgets</h2>
+        <button class="btn btn-xs btn-outline" onclick="goTab('occasions')">Manage Occasions →</button>
       </div>
-      <button style="margin-top:0.75rem;" onclick="addSalaryEntry()">+ Save Entry to Excel</button>
+      <div id="ovOccasionsList"></div>
     </div>
 
     <div class="card">
-      <h3>Income & Expense Ledger</h3>
-      <div class="table-wrap"><table id="salaryTable"></table></div>
-    </div>
-  </div>
-
-  <!-- TAB 2: TASK BUDGET -->
-  <div id="taskTab" class="tab-panel">
-    <div class="kpi-grid" id="taskKpis"></div>
-
-    <div class="card">
-      <h3>Plan New Task Budget</h3>
-      <div class="form-grid">
-        <input type="text" id="taskName" placeholder="Task Name (e.g. Home Repair)" />
-        <input type="date" id="taskDue" />
-        <input type="number" id="taskAlloc" placeholder="Allocated Budget" />
-        <input type="number" id="taskSpent" placeholder="Initial Spent (0 if new)" value="0" />
-        <input type="text" id="taskNotes" placeholder="Task Plan / Notes" />
+      <div class="card-hdr">
+        <h2>📊 Recent Monthly History</h2>
+        <button class="btn btn-xs btn-outline" onclick="goTab('salary')">Salary & History →</button>
       </div>
-      <button style="margin-top:0.75rem;" onclick="addTaskEntry()">+ Add Task Budget</button>
+      <div class="table-wrap" id="ovHistoryTable"></div>
     </div>
+  </section>
+
+  <!-- ==================== 2. SALARY & ALLOCATIONS TAB ==================== -->
+  <section id="view-salary" class="view">
+    <div class="month-bar">
+      <div style="display:flex; align-items:center; gap:0.5rem;">
+        <strong style="font-size:0.85rem;">Active Month:</strong>
+        <input type="month" id="activeMonth" onchange="renderSalaryView()" />
+      </div>
+      <button class="btn btn-success btn-xs" onclick="openCloseMonthModal()">✓ Save Month to History</button>
+    </div>
+
+    <div class="kpi-grid" id="salKpis"></div>
+
+    <!-- Multiple Salaries Card -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>💵 Salary & Income Sources</h2>
+        <button class="btn btn-xs" onclick="openSalaryModal()">+ Add Salary / Income</button>
+      </div>
+      <div class="table-wrap" id="salariesTable"></div>
+    </div>
+
+    <!-- Contributions / Allocations Card -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>🧩 Salary Contributions (Bills, Savings & Tasks)</h2>
+        <button class="btn btn-xs btn-accent" onclick="openAllocModal()">+ Add Contribution</button>
+      </div>
+      <div class="table-wrap" id="allocTable"></div>
+    </div>
+
+    <!-- All-Months History Table -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>📜 Monthly Achievement History</h2>
+        <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal()">+ Archive Current Month</button>
+      </div>
+      <div class="table-wrap" id="historyTable"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. OCCASION EXPENSE PLANNER TAB ==================== -->
+  <section id="view-occasions" class="view">
+    <div class="kpi-grid" id="occKpis"></div>
 
     <div class="card">
-      <h3>Task Plans (Log Partial or Full Expenses)</h3>
-      <div class="table-wrap"><table id="taskTable"></table></div>
+      <div class="card-hdr">
+        <h2>🎉 Occasions & Planned Budgets</h2>
+        <button class="btn btn-xs" onclick="openOccasionModal()">+ New Occasion</button>
+      </div>
+      <div id="occasionsContainer"></div>
     </div>
-  </div>
+  </section>
 
-  <!-- TAB 3: LOAN TRACKER -->
-  <div id="loanTab" class="tab-panel">
+  <!-- ==================== 4. LOANS & INSTALLMENTS TAB ==================== -->
+  <section id="view-loans" class="view">
     <div class="kpi-grid" id="loanKpis"></div>
 
     <div class="card">
-      <h3>Add New Loan</h3>
-      <div class="form-grid">
-        <input type="text" id="loanName" placeholder="Loan / Lender Name" />
-        <input type="number" id="loanTotal" placeholder="Total Loan Amount" />
-        <input type="number" id="loanInstAmt" placeholder="Installment Amount" />
-        <input type="number" id="loanInstCount" placeholder="No. of Installments" />
-        <input type="date" id="loanNextDue" />
-        <input type="text" id="loanComments" placeholder="Initial Comment" />
+      <div class="card-hdr">
+        <h2>🏦 Loan Accounts & Monthly Installments</h2>
+        <button class="btn btn-xs" onclick="openLoanModal()">+ Setup New Loan</button>
       </div>
-      <button style="margin-top:0.75rem;" onclick="addLoanEntry()">+ Add Loan</button>
+      <div id="loansContainer"></div>
     </div>
 
     <div class="card">
-      <h3>Active & Settled Loans</h3>
-      <div class="table-wrap"><table id="loanTable"></table></div>
+      <div class="card-hdr">
+        <h2>🧾 Installment Payment Ledger</h2>
+      </div>
+      <div class="table-wrap" id="loanPaymentsTable"></div>
     </div>
+  </section>
+
+  <!-- ==================== 5. CUSTOM MODULES TAB ==================== -->
+  <section id="view-custom" class="view">
+    <div class="card">
+      <div class="card-hdr">
+        <h2>🛠️ Custom Management Modules</h2>
+        <button class="btn btn-xs" onclick="openNewModuleModal()">+ Create New Module</button>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
+        Create custom trackers (e.g., Investments, Subscriptions, Vehicle Log) with your own column names. Each module saves as its own sheet in <strong>budget_database.xlsx</strong>.
+      </p>
+      <div id="customModulesSelector" style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-top:0.6rem;"></div>
+    </div>
+
+    <div id="activeCustomModuleArea"></div>
+  </section>
+</div>
+
+<!-- BOTTOM NAVIGATION BAR -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="overview" onclick="goTab('overview')">
+    <span class="ico">📊</span><span>Overview</span>
+  </button>
+  <button class="nav-item" data-tab="salary" onclick="goTab('salary')">
+    <span class="ico">💰</span><span>Salary</span>
+  </button>
+  <button class="nav-item" data-tab="occasions" onclick="goTab('occasions')">
+    <span class="ico">🎉</span><span>Occasions</span>
+  </button>
+  <button class="nav-item" data-tab="loans" onclick="goTab('loans')">
+    <span class="ico">🏦</span><span>Loans</span>
+  </button>
+  <button class="nav-item" data-tab="custom" onclick="goTab('custom')">
+    <span class="ico">➕</span><span>Custom</span>
+  </button>
+</nav>
+
+<!-- REUSABLE SLIDE-UP MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <h3 id="modalTitle">Modal</h3>
+      <button class="close-x" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
   </div>
 </div>
 
 <script>
-  // Auto-detect GitHub Owner & Repo from GitHub Pages URL (username.github.io/repo)
+  // =========================================================================
+  // 1. GITHUB REPO AUTO-DETECTION & STATE
+  // =========================================================================
   const hostParts = window.location.hostname.split(".");
   const pathParts = window.location.pathname.split("/").filter(Boolean);
   const OWNER = hostParts[0] || "YOUR_USERNAME";
@@ -230,103 +394,184 @@
   const FILE_PATH = "budget_database.xlsx";
   const API_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}`;
 
+  document.getElementById("repoBadge").textContent = `${OWNER}/${REPO}`;
+
   let fileSha = null;
+  let selectedCustomModId = null;
+
   let db = {
-    savingsGoal: 50000,
-    salary: [],
-    tasks: [],
-    loans: []
+    salaries: [],        // { ID, Month, Source_Name, Amount, Date, Notes }
+    allocations: [],     // { ID, Month, Category_Name, Bucket_Type, Allocated_Amount, Actual_Used, Status, Notes }
+    monthlyHistory: [],  // { ID, Month, Total_Salary, Total_Allocated, Total_Expenses, Savings_Achieved, Goal_Status, Saved_On, Notes }
+    occasions: [],       // { Occasion_ID, Occasion_Name, Event_Date, Total_Budget, Status, Notes }
+    occasionExpenses: [],// { Expense_ID, Occasion_ID, Item_Name, Planned_Amount, Paid_Amount, Status, Notes }
+    loans: [],           // { Loan_ID, Loan_Name, Total_Amount, Installment_Amount, Total_Installments, Paid_Installments, Amount_Paid, Next_Due_Date, Status, Notes }
+    loanPayments: [],    // { Payment_ID, Loan_ID, Month, Amount_Paid, Payment_Date, Comment }
+    customModules: []    // { Module_ID, Module_Name, Columns: [...], Rows: [...] }
   };
 
-  // Init defaults
-  document.getElementById("ghToken").value = localStorage.getItem("gh_budget_pat") || "";
-  document.getElementById("salDate").valueAsDate = new Date();
-  document.getElementById("taskDue").valueAsDate = new Date();
-  document.getElementById("loanNextDue").valueAsDate = new Date();
+  // Current YYYY-MM default
+  const now = new Date();
+  const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  document.getElementById("activeMonth").value = currentYM;
 
-  function setStatus(msg, isError = false) {
-    const el = document.getElementById("statusBanner");
-    el.textContent = msg;
-    el.style.background = isError ? "#fee2e2" : "#e2e8f0";
-    el.style.color = isError ? "#991b1b" : "#1e293b";
+  // =========================================================================
+  // 2. HELPERS (SECURITY, FORMATTING, MODAL, NAVIGATION)
+  // =========================================================================
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
   }
 
-  function saveToken() {
-    const val = document.getElementById("ghToken").value.trim();
+  function fmt(n) {
+    return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function uid(prefix) {
+    return `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function addOneMonth(dateStr) {
+    if (!dateStr) return todayStr();
+    const d = new Date(dateStr + "T00:00:00");
+    if (isNaN(d)) return todayStr();
+    d.setMonth(d.getMonth() + 1);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function setStatus(msg, state = "ok") {
+    const strip = document.getElementById("statusStrip");
+    const txt = document.getElementById("statusText");
+    const dot = document.getElementById("connDot");
+    const lbl = document.getElementById("connLabel");
+    txt.textContent = msg;
+    strip.classList.toggle("err", state === "err");
+    dot.className = "dot " + (state === "ok" ? "ok" : state === "err" ? "err" : "");
+    lbl.textContent = state === "ok" ? "Synced with Excel" : state === "err" ? "Attention Needed" : "Syncing...";
+  }
+
+  function goTab(tabName) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+    document.getElementById(`view-${tabName}`).classList.add("active");
+    document.querySelector(`.nav-item[data-tab="${tabName}"]`).classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openModal(title, html) {
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalBody").innerHTML = html;
+    document.getElementById("modalBackdrop").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+  }
+
+  function getToken() {
+    return localStorage.getItem("gh_budget_pat") || "";
+  }
+
+  function openTokenModal() {
+    openModal("GitHub Database Connection", `
+      <div class="field" style="margin-bottom:0.8rem;">
+        <label>Fine-Grained Personal Access Token (PAT)</label>
+        <input type="password" id="modalPatInput" value="${esc(getToken())}" placeholder="github_pat_..." />
+      </div>
+      <p style="font-size:0.78rem; color:var(--muted); margin:0 0 0.9rem;">
+        Stored securely in this phone's browser <code>localStorage</code>. Required to write updates to <strong>${esc(FILE_PATH)}</strong>.
+      </p>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn" style="flex:1;" onclick="savePatFromModal()">Save & Sync</button>
+        <button class="btn btn-outline" onclick="downloadExcel()">Backup .xlsx</button>
+      </div>
+    `);
+  }
+
+  function savePatFromModal() {
+    const val = document.getElementById("modalPatInput").value.trim();
     localStorage.setItem("gh_budget_pat", val);
-    setStatus("Token saved locally in your browser.");
+    closeModal();
     loadDatabase();
   }
 
-  function switchTab(tabId, btn) {
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.getElementById(tabId).classList.add("active");
-    btn.classList.add("active");
-  }
-
-  function fmt(num) {
-    return Number(num || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-
-  // Build clean multi-sheet XLSX workbook from current state
+  // =========================================================================
+  // 3. EXCEL (.XLSX) SERIALIZATION & GITHUB API SYNC
+  // =========================================================================
   function buildWorkbook() {
     const wb = XLSX.utils.book_new();
 
-    // 1. Salary_Budget sheet
-    const salAoA = [
-      ["BUDGET & SALARY TRACKER"],
-      [],
-      ["Savings_Goal", db.savingsGoal],
-      [],
-      ["ID", "Date", "Type", "Category", "Amount", "Payment_Status", "Notes"],
-      ...db.salary.map(r => [r.ID, r.Date, r.Type, r.Category, Number(r.Amount), r.Payment_Status, r.Notes])
-    ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(salAoA), "Salary_Budget");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.salaries.length ? db.salaries : [{ ID: "", Month: "", Source_Name: "", Amount: 0, Date: "", Notes: "" }]
+    ), "Salaries");
 
-    // 2. Task_Budget sheet
-    const taskAoA = [
-      ["TASK PLANNING BUDGET"],
-      [],
-      [],
-      [],
-      ["Task_ID", "Task_Name", "Due_Date", "Allocated_Budget", "Actual_Spent", "Remaining_Budget", "Completion_Status", "Notes"],
-      ...db.tasks.map(t => {
-        const rem = Number(t.Allocated_Budget) - Number(t.Actual_Spent);
-        return [t.Task_ID, t.Task_Name, t.Due_Date, Number(t.Allocated_Budget), Number(t.Actual_Spent), rem, t.Completion_Status, t.Notes];
-      })
-    ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(taskAoA), "Task_Budget");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.allocations.length ? db.allocations : [{ ID: "", Month: "", Category_Name: "", Bucket_Type: "", Allocated_Amount: 0, Actual_Used: 0, Status: "", Notes: "" }]
+    ), "Allocations");
 
-    // 3. Loan_Tracker sheet
-    const loanAoA = [
-      ["LOAN & INSTALLMENT TRACKER"],
-      [],
-      [],
-      [],
-      ["Loan_ID", "Lender_Or_Loan_Name", "Total_Loan_Amount", "Installment_Amount", "Total_Installments", "Amount_Paid", "Remaining_Balance", "Next_Due_Date", "Status", "Settlement_Date", "Comments"],
-      ...db.loans.map(l => {
-        const rem = Math.max(0, Number(l.Total_Loan_Amount) - Number(l.Amount_Paid));
-        return [l.Loan_ID, l.Lender_Or_Loan_Name, Number(l.Total_Loan_Amount), Number(l.Installment_Amount), Number(l.Total_Installments), Number(l.Amount_Paid), rem, l.Next_Due_Date, l.Status, l.Settlement_Date, l.Comments];
-      })
-    ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(loanAoA), "Loan_Tracker");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.monthlyHistory.length ? db.monthlyHistory : [{ ID: "", Month: "", Total_Salary: 0, Total_Allocated: 0, Total_Expenses: 0, Savings_Achieved: 0, Goal_Status: "", Saved_On: "", Notes: "" }]
+    ), "Monthly_History");
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.occasions.length ? db.occasions : [{ Occasion_ID: "", Occasion_Name: "", Event_Date: "", Total_Budget: 0, Status: "", Notes: "" }]
+    ), "Occasions");
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.occasionExpenses.length ? db.occasionExpenses : [{ Expense_ID: "", Occasion_ID: "", Item_Name: "", Planned_Amount: 0, Paid_Amount: 0, Status: "", Notes: "" }]
+    ), "Occasion_Expenses");
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.loans.length ? db.loans : [{ Loan_ID: "", Loan_Name: "", Total_Amount: 0, Installment_Amount: 0, Total_Installments: 0, Paid_Installments: 0, Amount_Paid: 0, Next_Due_Date: "", Status: "", Notes: "" }]
+    ), "Loans");
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.loanPayments.length ? db.loanPayments : [{ Payment_ID: "", Loan_ID: "", Month: "", Amount_Paid: 0, Payment_Date: "", Comment: "" }]
+    ), "Loan_Payments");
+
+    // Custom Modules Metadata + Individual Data Sheets
+    const metaRows = db.customModules.map(m => ({
+      Module_ID: m.Module_ID,
+      Module_Name: m.Module_Name,
+      Columns_JSON: JSON.stringify(m.Columns)
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      metaRows.length ? metaRows : [{ Module_ID: "", Module_Name: "", Columns_JSON: "[]" }]
+    ), "Custom_Modules");
+
+    db.customModules.forEach(m => {
+      const sheetName = `Mod_${m.Module_Name}`.replace(/[\\/?*[\]:]/g, "").slice(0, 30);
+      const emptyTemplate = {};
+      m.Columns.forEach(c => emptyTemplate[c] = "");
+      const rows = m.Rows.length ? m.Rows : [emptyTemplate];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), sheetName);
+    });
 
     return wb;
   }
 
+  function cleanRows(arr, requiredKey) {
+    return (arr || []).filter(r => r && String(r[requiredKey] ?? "").trim() !== "");
+  }
+
   async function saveDatabase(commitMsg) {
-    const token = document.getElementById("ghToken").value.trim();
+    const token = getToken();
     if (!token) {
-      setStatus("Please paste your GitHub Fine-Grained Token and click Save Token first.", true);
+      setStatus("No GitHub Token set. Tap '⚙ Setup' to paste your token.", "err");
+      openTokenModal();
       return;
     }
-    setStatus("Saving changes to budget_database.xlsx on GitHub...");
+
+    setStatus(`Saving: ${commitMsg}...`, "sync");
 
     try {
       const wb = buildWorkbook();
       const base64Content = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
-
       const body = { message: commitMsg, content: base64Content };
       if (fileSha) body.sha = fileSha;
 
@@ -345,18 +590,18 @@
         throw new Error(err.message || `HTTP ${res.status}`);
       }
 
-      const result = await res.json();
-      fileSha = result.content.sha;
+      const data = await res.json();
+      fileSha = data.content.sha;
       renderAll();
-      setStatus(`Saved: ${commitMsg}`);
+      setStatus(`Saved: ${commitMsg}`, "ok");
     } catch (e) {
-      setStatus(`Save error: ${e.message}`, true);
+      setStatus(`Save failed: ${e.message}`, "err");
     }
   }
 
   async function loadDatabase() {
-    setStatus(`Loading ${FILE_PATH} from ${OWNER}/${REPO}...`);
-    const token = document.getElementById("ghToken").value.trim();
+    setStatus("Loading budget_database.xlsx...", "sync");
+    const token = getToken();
     const headers = { "Accept": "application/vnd.github+json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -364,317 +609,1156 @@
       const res = await fetch(`${API_URL}?t=${Date.now()}`, { headers });
 
       if (res.status === 404) {
-        // File doesn't exist yet -> auto-initialize with sample structure!
         fileSha = null;
-        db = {
-          savingsGoal: 50000,
-          salary: [
-            { ID: "SAL-001", Date: "2026-12-01", Type: "Income", Category: "Monthly Salary", Amount: 180000, Payment_Status: "Completed", Notes: "Primary salary" },
-            { ID: "SAL-002", Date: "2026-12-03", Type: "Expense", Category: "Rent & Bills", Amount: 45000, Payment_Status: "Completed", Notes: "Monthly housing" }
-          ],
-          tasks: [
-            { Task_ID: "TSK-001", Task_Name: "Vehicle Maintenance", Due_Date: "2026-12-15", Allocated_Budget: 35000, Actual_Spent: 15000, Completion_Status: "Partially Completed", Notes: "Oil change done; alignment pending" }
-          ],
-          loans: [
-            { Loan_ID: "LN-001", Lender_Or_Loan_Name: "Bank Personal Loan", Total_Loan_Amount: 300000, Installment_Amount: 25000, Total_Installments: 12, Amount_Paid: 50000, Next_Due_Date: "2026-12-25", Status: "Active", Settlement_Date: "", Comments: "2 installments paid" }
-          ]
-        };
+        seedDefaultData();
         renderAll();
         if (token) {
-          await saveDatabase("Initialize budget_database.xlsx");
+          await saveDatabase("Initialize upgraded FinVault database");
         } else {
-          setStatus("Database not created yet. Paste your Token above and click 'Save Token' to auto-create budget_database.xlsx!");
+          setStatus("Tap '⚙ Setup' to enter your GitHub Token and create the database.", "err");
         }
         return;
       }
 
       if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-      const data = await res.json();
-      fileSha = data.sha;
+      const payload = await res.json();
+      fileSha = payload.sha;
 
-      const wb = XLSX.read(data.content, { type: "base64" });
+      const wb = XLSX.read(payload.content, { type: "base64" });
 
-      // Parse Salary_Budget (Headers at row index 4 -> range: 4)
-      if (wb.Sheets["Salary_Budget"]) {
-        const sSheet = wb.Sheets["Salary_Budget"];
-        const goalCell = sSheet["B3"];
-        if (goalCell && !isNaN(goalCell.v)) db.savingsGoal = Number(goalCell.v);
-        db.salary = XLSX.utils.sheet_to_json(sSheet, { range: 4 });
+      // Check if this is the upgraded multi-sheet format or legacy v1 format
+      if (wb.Sheets["Salaries"]) {
+        db.salaries = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Salaries"]), "ID");
+        db.allocations = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Allocations"]), "ID");
+        db.monthlyHistory = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Monthly_History"]), "ID");
+        db.occasions = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Occasions"]), "Occasion_ID");
+        db.occasionExpenses = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Occasion_Expenses"]), "Expense_ID");
+        db.loans = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Loans"]), "Loan_ID");
+        db.loanPayments = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Loan_Payments"]), "Payment_ID");
+
+        const meta = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Custom_Modules"]), "Module_ID");
+        db.customModules = meta.map(m => {
+          let cols = [];
+          try { cols = JSON.parse(m.Columns_JSON || "[]"); } catch (_) {}
+          const sheetName = `Mod_${m.Module_Name}`.replace(/[\\/?*[\]:]/g, "").slice(0, 30);
+          const rawRows = wb.Sheets[sheetName] ? XLSX.utils.sheet_to_json(wb.Sheets[sheetName]) : [];
+          const validRows = rawRows.filter(r => Object.values(r).some(v => String(v ?? "").trim() !== ""));
+          return { Module_ID: m.Module_ID, Module_Name: m.Module_Name, Columns: cols, Rows: validRows };
+        });
+      } else {
+        // Migrate legacy v1 sheets automatically
+        migrateLegacyWorkbook(wb);
+        renderAll();
+        if (token) await saveDatabase("Migrate database to FinVault v2 structure");
+        return;
       }
 
-      // Parse Task_Budget
-      if (wb.Sheets["Task_Budget"]) {
-        db.tasks = XLSX.utils.sheet_to_json(wb.Sheets["Task_Budget"], { range: 4 });
-      }
-
-      // Parse Loan_Tracker
-      if (wb.Sheets["Loan_Tracker"]) {
-        db.loans = XLSX.utils.sheet_to_json(wb.Sheets["Loan_Tracker"], { range: 4 });
+      if (db.customModules.length && !selectedCustomModId) {
+        selectedCustomModId = db.customModules[0].Module_ID;
       }
 
       renderAll();
-      setStatus("Database synced with GitHub.");
+      setStatus(`Synced • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, "ok");
     } catch (e) {
-      setStatus(`Load error: ${e.message}`, true);
+      setStatus(`Sync error: ${e.message}`, "err");
     }
   }
 
-  // --- MODULE 1 ACTIONS: SALARY & SAVINGS ---
-  function updateSavingsGoal() {
-    const val = Number(document.getElementById("savingsGoalInput").value);
-    if (val < 0) return alert("Enter a valid goal amount.");
-    db.savingsGoal = val;
-    saveDatabase(`Update savings goal to ${val}`);
-  }
-
-  function addSalaryEntry() {
-    const amt = Number(document.getElementById("salAmount").value);
-    const cat = document.getElementById("salCategory").value.trim();
-    if (!cat || amt <= 0) return alert("Category and valid Amount are required.");
-
-    db.salary.push({
-      ID: `SAL-${String(db.salary.length + 1).padStart(3, "0")}`,
-      Date: document.getElementById("salDate").value,
-      Type: document.getElementById("salType").value,
-      Category: cat,
-      Amount: amt,
-      Payment_Status: document.getElementById("salStatus").value,
-      Notes: document.getElementById("salNotes").value.trim()
-    });
-    document.getElementById("salCategory").value = "";
-    document.getElementById("salAmount").value = "";
-    document.getElementById("salNotes").value = "";
-    saveDatabase(`Add ${cat} (${amt})`);
-  }
-
-  function toggleSalaryStatus(idx) {
-    db.salary[idx].Payment_Status = db.salary[idx].Payment_Status === "Completed" ? "Pending" : "Completed";
-    saveDatabase(`Toggle status for ${db.salary[idx].ID}`);
-  }
-
-  // --- MODULE 2 ACTIONS: TASK BUDGET ---
-  function addTaskEntry() {
-    const name = document.getElementById("taskName").value.trim();
-    const alloc = Number(document.getElementById("taskAlloc").value);
-    const spent = Number(document.getElementById("taskSpent").value || 0);
-    if (!name || alloc <= 0) return alert("Task Name and Allocated Budget are required.");
-
-    let status = "Not Started";
-    if (spent >= alloc) status = "Fully Completed";
-    else if (spent > 0) status = "Partially Completed";
-
-    db.tasks.push({
-      Task_ID: `TSK-${String(db.tasks.length + 1).padStart(3, "0")}`,
-      Task_Name: name,
-      Due_Date: document.getElementById("taskDue").value,
-      Allocated_Budget: alloc,
-      Actual_Spent: spent,
-      Completion_Status: status,
-      Notes: document.getElementById("taskNotes").value.trim()
-    });
-    document.getElementById("taskName").value = "";
-    document.getElementById("taskAlloc").value = "";
-    document.getElementById("taskSpent").value = "0";
-    document.getElementById("taskNotes").value = "";
-    saveDatabase(`Add task plan: ${name}`);
-  }
-
-  function logTaskExpense(idx, mode) {
-    const task = db.tasks[idx];
-    const remaining = Math.max(0, Number(task.Allocated_Budget) - Number(task.Actual_Spent));
-
-    if (mode === "full") {
-      task.Actual_Spent = Number(task.Allocated_Budget);
-      task.Completion_Status = "Fully Completed";
-      const note = prompt("Add completion note (optional):", task.Notes || "");
-      if (note !== null) task.Notes = note;
-      saveDatabase(`Complete task ${task.Task_Name}`);
-    } else {
-      const addAmtStr = prompt(`Enter additional expense spent on "${task.Task_Name}" (Remaining: ${fmt(remaining)}):`);
-      if (!addAmtStr) return;
-      const addAmt = Number(addAmtStr);
-      if (isNaN(addAmt) || addAmt <= 0) return alert("Invalid amount.");
-
-      task.Actual_Spent = Number(task.Actual_Spent) + addAmt;
-      task.Completion_Status = task.Actual_Spent >= Number(task.Allocated_Budget) ? "Fully Completed" : "Partially Completed";
-      const note = prompt("Update progress note:", task.Notes || "");
-      if (note !== null) task.Notes = note;
-      saveDatabase(`Log partial expense (${addAmt}) on ${task.Task_Name}`);
+  function migrateLegacyWorkbook(wb) {
+    db = { salaries: [], allocations: [], monthlyHistory: [], occasions: [], occasionExpenses: [], loans: [], loanPayments: [], customModules: [] };
+    if (wb.Sheets["Salary_Budget"]) {
+      const oldSal = XLSX.utils.sheet_to_json(wb.Sheets["Salary_Budget"], { range: 4 });
+      oldSal.forEach(r => {
+        const ym = String(r.Date || todayStr()).slice(0, 7);
+        if (r.Type === "Income") {
+          db.salaries.push({ ID: r.ID || uid("SAL"), Month: ym, Source_Name: r.Category || "Salary", Amount: Number(r.Amount || 0), Date: r.Date || todayStr(), Notes: r.Notes || "" });
+        } else if (r.Type === "Expense") {
+          db.allocations.push({ ID: r.ID || uid("ALC"), Month: ym, Category_Name: r.Category || "Expense", Bucket_Type: "Bills", Allocated_Amount: Number(r.Amount || 0), Actual_Used: r.Payment_Status === "Completed" ? Number(r.Amount || 0) : 0, Status: r.Payment_Status || "Pending", Notes: r.Notes || "" });
+        }
+      });
+    }
+    if (wb.Sheets["Task_Budget"]) {
+      const oldTasks = XLSX.utils.sheet_to_json(wb.Sheets["Task_Budget"], { range: 4 });
+      oldTasks.forEach(t => {
+        const occId = t.Task_ID || uid("OCC");
+        db.occasions.push({ Occasion_ID: occId, Occasion_Name: t.Task_Name || "Planned Event", Event_Date: t.Due_Date || todayStr(), Total_Budget: Number(t.Allocated_Budget || 0), Status: t.Completion_Status === "Fully Completed" ? "Completed" : "Active", Notes: t.Notes || "" });
+        db.occasionExpenses.push({ Expense_ID: uid("EXP"), Occasion_ID: occId, Item_Name: t.Task_Name || "Main Expense", Planned_Amount: Number(t.Allocated_Budget || 0), Paid_Amount: Number(t.Actual_Spent || 0), Status: t.Completion_Status || "Not Started", Notes: t.Notes || "" });
+      });
+    }
+    if (wb.Sheets["Loan_Tracker"]) {
+      const oldLoans = XLSX.utils.sheet_to_json(wb.Sheets["Loan_Tracker"], { range: 4 });
+      oldLoans.forEach(l => {
+        const inst = Number(l.Installment_Amount || 1);
+        const paid = Number(l.Amount_Paid || 0);
+        db.loans.push({
+          Loan_ID: l.Loan_ID || uid("LN"),
+          Loan_Name: l.Lender_Or_Loan_Name || "Loan",
+          Total_Amount: Number(l.Total_Loan_Amount || 0),
+          Installment_Amount: inst,
+          Total_Installments: Number(l.Total_Installments || 1),
+          Paid_Installments: inst > 0 ? Math.round(paid / inst) : 0,
+          Amount_Paid: paid,
+          Next_Due_Date: l.Next_Due_Date || todayStr(),
+          Status: l.Status || "Active",
+          Notes: l.Comments || ""
+        });
+      });
     }
   }
 
-  // --- MODULE 3 ACTIONS: LOANS ---
-  function addLoanEntry() {
-    const name = document.getElementById("loanName").value.trim();
-    const total = Number(document.getElementById("loanTotal").value);
-    const inst = Number(document.getElementById("loanInstAmt").value);
-    const count = Number(document.getElementById("loanInstCount").value || 1);
-    if (!name || total <= 0) return alert("Loan Name and Total Amount are required.");
-
-    db.loans.push({
-      Loan_ID: `LN-${String(db.loans.length + 1).padStart(3, "0")}`,
-      Lender_Or_Loan_Name: name,
-      Total_Loan_Amount: total,
-      Installment_Amount: inst || total,
-      Total_Installments: count,
-      Amount_Paid: 0,
-      Next_Due_Date: document.getElementById("loanNextDue").value,
-      Status: "Active",
-      Settlement_Date: "",
-      Comments: document.getElementById("loanComments").value.trim()
-    });
-    document.getElementById("loanName").value = "";
-    document.getElementById("loanTotal").value = "";
-    document.getElementById("loanInstAmt").value = "";
-    document.getElementById("loanInstCount").value = "";
-    document.getElementById("loanComments").value = "";
-    saveDatabase(`Add loan: ${name}`);
+  function seedDefaultData() {
+    db = {
+      salaries: [
+        { ID: "SAL-101", Month: currentYM, Source_Name: "Primary Monthly Salary", Amount: 185000, Date: `${currentYM}-01`, Notes: "Main company payroll" },
+        { ID: "SAL-102", Month: currentYM, Source_Name: "Freelance / Consulting", Amount: 25000, Date: `${currentYM}-05`, Notes: "Side project payout" }
+      ],
+      allocations: [
+        { ID: "ALC-101", Month: currentYM, Category_Name: "Monthly Savings Goal", Bucket_Type: "Savings", Allocated_Amount: 60000, Actual_Used: 60000, Status: "Achieved", Notes: "Transferred to high-yield savings" },
+        { ID: "ALC-102", Month: currentYM, Category_Name: "Rent & Utilities", Bucket_Type: "Bills", Allocated_Amount: 48000, Actual_Used: 48000, Status: "Achieved", Notes: "Electricity, water & fiber" },
+        { ID: "ALC-103", Month: currentYM, Category_Name: "Groceries & Household", Bucket_Type: "Living", Allocated_Amount: 35000, Actual_Used: 20000, Status: "In Progress", Notes: "Weekly supermarket runs" }
+      ],
+      monthlyHistory: [
+        { ID: "HIS-101", Month: "2026-11", Total_Salary: 200000, Total_Allocated: 150000, Total_Expenses: 92000, Savings_Achieved: 58000, Goal_Status: "Achieved", Saved_On: "2026-11-30", Notes: "Hit savings target ahead of schedule" }
+      ],
+      occasions: [
+        { Occasion_ID: "OCC-101", Occasion_Name: "Kandy Weekend Getaway", Event_Date: "2026-12-12", Total_Budget: 65000, Status: "Active", Notes: "2-night stay & travel" }
+      ],
+      occasionExpenses: [
+        { Expense_ID: "EXP-101", Occasion_ID: "OCC-101", Item_Name: "Hotel Reservation", Planned_Amount: 40000, Paid_Amount: 40000, Status: "Completed", Notes: "Paid in full" },
+        { Expense_ID: "EXP-102", Occasion_ID: "OCC-101", Item_Name: "Fuel & Dining", Planned_Amount: 25000, Paid_Amount: 8000, Status: "Partial", Notes: "Initial fuel top-up done" }
+      ],
+      loans: [
+        { Loan_ID: "LN-101", Loan_Name: "Vehicle / Personal Loan", Total_Amount: 360000, Installment_Amount: 30000, Total_Installments: 12, Paid_Installments: 3, Amount_Paid: 90000, Next_Due_Date: `${currentYM}-25`, Status: "Active", Notes: "Auto-debit on 25th" }
+      ],
+      loanPayments: [
+        { Payment_ID: "PAY-101", Loan_ID: "LN-101", Month: "2026-11", Amount_Paid: 30000, Payment_Date: "2026-11-25", Comment: "Installment #3 cleared" }
+      ],
+      customModules: []
+    };
   }
 
-  function payLoanInstallment(idx, settleFull = false) {
-    const loan = db.loans[idx];
-    const rem = Math.max(0, Number(loan.Total_Loan_Amount) - Number(loan.Amount_Paid));
-    if (rem <= 0) return alert("This loan is already settled.");
-
-    let payAmt = settleFull ? rem : Math.min(rem, Number(loan.Installment_Amount));
-    if (!settleFull) {
-      const custom = prompt(`Pay installment for "${loan.Lender_Or_Loan_Name}" (Default: ${payAmt}):`, payAmt);
-      if (!custom) return;
-      payAmt = Number(custom);
-      if (isNaN(payAmt) || payAmt <= 0) return alert("Invalid amount.");
-    }
-
-    const comment = prompt("Add payment/settlement comment:", loan.Comments || "");
-    if (comment !== null) loan.Comments = comment;
-
-    loan.Amount_Paid = Number(loan.Amount_Paid) + payAmt;
-    if (loan.Amount_Paid >= Number(loan.Total_Loan_Amount)) {
-      loan.Amount_Paid = Number(loan.Total_Loan_Amount);
-      loan.Status = "Settled";
-      loan.Settlement_Date = new Date().toISOString().slice(0, 10);
-    }
-    saveDatabase(`${settleFull ? "Settle" : "Pay installment on"} ${loan.Lender_Or_Loan_Name}`);
-  }
-
-  function downloadExcelCopy() {
+  function downloadExcel() {
     const wb = buildWorkbook();
     XLSX.writeFile(wb, "budget_database.xlsx");
   }
 
-  // --- RENDER UI ---
-  function renderAll() {
-    // 1. Salary calculations
-    const totalIncome = db.salary.filter(r => r.Type === "Income").reduce((s, r) => s + Number(r.Amount), 0);
-    const totalExpense = db.salary.filter(r => r.Type === "Expense").reduce((s, r) => s + Number(r.Amount), 0);
-    const actualSavings = totalIncome - totalExpense;
-    const goalPct = db.savingsGoal > 0 ? Math.min(100, Math.round((actualSavings / db.savingsGoal) * 100)) : 0;
-    document.getElementById("savingsGoalInput").value = db.savingsGoal;
-
-    document.getElementById("salaryKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Income</div><div class="val">${fmt(totalIncome)}</div></div>
-      <div class="kpi"><div class="lbl">Total Expenses</div><div class="val">${fmt(totalExpense)}</div></div>
-      <div class="kpi"><div class="lbl">Actual Savings</div><div class="val">${fmt(actualSavings)}</div></div>
-      <div class="kpi">
-        <div class="lbl">Savings Goal (${goalPct}%)</div>
-        <div class="val">${fmt(db.savingsGoal)}</div>
-        <div class="progress-bg"><div class="progress-fill" style="width:${Math.max(0, goalPct)}%"></div></div>
+  // =========================================================================
+  // 4. MODULE 1: SALARY, ALLOCATIONS & MONTHLY HISTORY (FULL CRUD)
+  // =========================================================================
+  function openSalaryModal(id = null) {
+    const item = id ? db.salaries.find(s => s.ID === id) : null;
+    const ym = document.getElementById("activeMonth").value || currentYM;
+    openModal(item ? "Edit Salary / Income" : "Add Salary / Income", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Month</label>
+          <input type="month" id="fSalMonth" value="${esc(item ? item.Month : ym)}" />
+        </div>
+        <div class="field">
+          <label>Date Received</label>
+          <input type="date" id="fSalDate" value="${esc(item ? item.Date : todayStr())}" />
+        </div>
+        <div class="field">
+          <label>Income / Salary Source</label>
+          <input type="text" id="fSalSource" value="${esc(item ? item.Source_Name : "")}" placeholder="e.g. Primary Salary, Bonus" />
+        </div>
+        <div class="field">
+          <label>Amount</label>
+          <input type="number" id="fSalAmt" value="${item ? item.Amount : ""}" placeholder="0.00" />
+        </div>
       </div>
+      <div class="field" style="margin-top:0.65rem;">
+        <label>Notes</label>
+        <input type="text" id="fSalNotes" value="${esc(item ? item.Notes : "")}" placeholder="Optional details" />
+      </div>
+      <button class="btn" style="width:100%; margin-top:0.9rem;" onclick="saveSalaryForm('${id || ""}')">
+        ${item ? "Update Salary" : "Save Salary"}
+      </button>
+    `);
+  }
+
+  function saveSalaryForm(id) {
+    const source = document.getElementById("fSalSource").value.trim();
+    const amt = Number(document.getElementById("fSalAmt").value);
+    if (!source || amt <= 0) return alert("Please enter a valid source name and amount.");
+
+    const record = {
+      ID: id || uid("SAL"),
+      Month: document.getElementById("fSalMonth").value || currentYM,
+      Source_Name: source,
+      Amount: amt,
+      Date: document.getElementById("fSalDate").value || todayStr(),
+      Notes: document.getElementById("fSalNotes").value.trim()
+    };
+
+    if (id) {
+      const idx = db.salaries.findIndex(s => s.ID === id);
+      if (idx > -1) db.salaries[idx] = record;
+    } else {
+      db.salaries.push(record);
+    }
+    closeModal();
+    saveDatabase(`${id ? "Update" : "Add"} salary: ${source}`);
+  }
+
+  function deleteSalary(id) {
+    if (!confirm("Delete this salary entry?")) return;
+    db.salaries = db.salaries.filter(s => s.ID !== id);
+    saveDatabase(`Delete salary ${id}`);
+  }
+
+  // --- Allocations / Contributions CRUD ---
+  function openAllocModal(id = null) {
+    const item = id ? db.allocations.find(a => a.ID === id) : null;
+    const ym = document.getElementById("activeMonth").value || currentYM;
+    openModal(item ? "Edit Contribution / Allocation" : "Add Salary Contribution", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Month</label>
+          <input type="month" id="fAlcMonth" value="${esc(item ? item.Month : ym)}" />
+        </div>
+        <div class="field">
+          <label>Contribution Type</label>
+          <select id="fAlcType">
+            ${["Savings", "Bills", "Living", "Investment", "Debt / Loan", "Other"].map(t =>
+              `<option value="${t}" ${item && item.Bucket_Type === t ? "selected" : ""}>${t}</option>`
+            ).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Task / Bucket Name</label>
+          <input type="text" id="fAlcName" value="${esc(item ? item.Category_Name : "")}" placeholder="e.g. Emergency Savings, Electricity" />
+        </div>
+        <div class="field">
+          <label>Target / Allocated Amount</label>
+          <input type="number" id="fAlcAlloc" value="${item ? item.Allocated_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Actual Contributed / Spent</label>
+          <input type="number" id="fAlcUsed" value="${item ? item.Actual_Used : 0}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="fAlcStatus">
+            ${["Pending", "In Progress", "Achieved"].map(s =>
+              `<option value="${s}" ${item && item.Status === s ? "selected" : ""}>${s}</option>`
+            ).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.65rem;">
+        <label>Notes</label>
+        <input type="text" id="fAlcNotes" value="${esc(item ? item.Notes : "")}" placeholder="Optional notes" />
+      </div>
+      <button class="btn btn-accent" style="width:100%; margin-top:0.9rem;" onclick="saveAllocForm('${id || ""}')">
+        ${item ? "Update Contribution" : "Save Contribution"}
+      </button>
+    `);
+  }
+
+  function saveAllocForm(id) {
+    const name = document.getElementById("fAlcName").value.trim();
+    const alloc = Number(document.getElementById("fAlcAlloc").value);
+    const used = Number(document.getElementById("fAlcUsed").value || 0);
+    if (!name || alloc <= 0) return alert("Enter a bucket name and valid allocated amount.");
+
+    let status = document.getElementById("fAlcStatus").value;
+    if (used >= alloc && status !== "Achieved") status = "Achieved";
+
+    const record = {
+      ID: id || uid("ALC"),
+      Month: document.getElementById("fAlcMonth").value || currentYM,
+      Category_Name: name,
+      Bucket_Type: document.getElementById("fAlcType").value,
+      Allocated_Amount: alloc,
+      Actual_Used: used,
+      Status: status,
+      Notes: document.getElementById("fAlcNotes").value.trim()
+    };
+
+    if (id) {
+      const idx = db.allocations.findIndex(a => a.ID === id);
+      if (idx > -1) db.allocations[idx] = record;
+    } else {
+      db.allocations.push(record);
+    }
+    closeModal();
+    saveDatabase(`${id ? "Update" : "Add"} contribution: ${name}`);
+  }
+
+  function deleteAlloc(id) {
+    if (!confirm("Delete this contribution bucket?")) return;
+    db.allocations = db.allocations.filter(a => a.ID !== id);
+    saveDatabase(`Delete contribution ${id}`);
+  }
+
+  // --- Close Month & Save to History ---
+  function openCloseMonthModal(editId = null) {
+    const ym = document.getElementById("activeMonth").value || currentYM;
+    const existing = editId ? db.monthlyHistory.find(h => h.ID === editId) : null;
+
+    const mSalaries = db.salaries.filter(s => s.Month === ym);
+    const mAllocs = db.allocations.filter(a => a.Month === ym);
+    const totSal = mSalaries.reduce((s, r) => s + Number(r.Amount || 0), 0);
+    const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
+    const savAchieved = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+    const nonSavExp = mAllocs.filter(a => a.Bucket_Type !== "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+
+    openModal(existing ? "Edit Monthly History Record" : `Archive Month (${ym}) to History`, `
+      <div class="form-grid">
+        <div class="field">
+          <label>Month</label>
+          <input type="month" id="fHisMonth" value="${esc(existing ? existing.Month : ym)}" />
+        </div>
+        <div class="field">
+          <label>Goal Achievement Status</label>
+          <select id="fHisStatus">
+            ${["Achieved", "Partially Achieved", "Missed"].map(st =>
+              `<option value="${st}" ${existing && existing.Goal_Status === st ? "selected" : ""}>${st}</option>`
+            ).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Total Salary</label>
+          <input type="number" id="fHisSal" value="${existing ? existing.Total_Salary : totSal}" />
+        </div>
+        <div class="field">
+          <label>Total Expenses / Bills Paid</label>
+          <input type="number" id="fHisExp" value="${existing ? existing.Total_Expenses : nonSavExp}" />
+        </div>
+        <div class="field">
+          <label>Savings Achieved</label>
+          <input type="number" id="fHisSav" value="${existing ? existing.Savings_Achieved : savAchieved}" />
+        </div>
+        <div class="field">
+          <label>Total Planned Allocation</label>
+          <input type="number" id="fHisAlloc" value="${existing ? existing.Total_Allocated : totAlloc}" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.65rem;">
+        <label>Monthly Summary Notes</label>
+        <input type="text" id="fHisNotes" value="${esc(existing ? existing.Notes : "")}" placeholder="e.g. All bills paid & savings goal met" />
+      </div>
+      <button class="btn btn-success" style="width:100%; margin-top:0.9rem;" onclick="saveMonthHistory('${editId || ""}')">
+        ${existing ? "Update History Record" : "Save Month Snapshot"}
+      </button>
+    `);
+  }
+
+  function saveMonthHistory(editId) {
+    const m = document.getElementById("fHisMonth").value;
+    if (!m) return alert("Month is required.");
+
+    const rec = {
+      ID: editId || uid("HIS"),
+      Month: m,
+      Total_Salary: Number(document.getElementById("fHisSal").value || 0),
+      Total_Allocated: Number(document.getElementById("fHisAlloc").value || 0),
+      Total_Expenses: Number(document.getElementById("fHisExp").value || 0),
+      Savings_Achieved: Number(document.getElementById("fHisSav").value || 0),
+      Goal_Status: document.getElementById("fHisStatus").value,
+      Saved_On: todayStr(),
+      Notes: document.getElementById("fHisNotes").value.trim()
+    };
+
+    if (editId) {
+      const idx = db.monthlyHistory.findIndex(h => h.ID === editId);
+      if (idx > -1) db.monthlyHistory[idx] = rec;
+    } else {
+      // Replace if same month already archived, or append
+      const sameIdx = db.monthlyHistory.findIndex(h => h.Month === m);
+      if (sameIdx > -1) db.monthlyHistory[sameIdx] = rec;
+      else db.monthlyHistory.push(rec);
+    }
+    closeModal();
+    saveDatabase(`Archive monthly history for ${m}`);
+  }
+
+  function deleteHistory(id) {
+    if (!confirm("Delete this monthly history record?")) return;
+    db.monthlyHistory = db.monthlyHistory.filter(h => h.ID !== id);
+    saveDatabase(`Delete history ${id}`);
+  }
+
+  // =========================================================================
+  // 5. MODULE 2: OCCASION EXPENSE PLANNER (SETUP -> ADD EXPENSES -> PARTIAL/FULL)
+  // =========================================================================
+  function openOccasionModal(occId = null) {
+    const occ = occId ? db.occasions.find(o => o.Occasion_ID === occId) : null;
+    openModal(occ ? "Edit Occasion" : "Setup New Occasion Budget", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Occasion Name</label>
+          <input type="text" id="fOccName" value="${esc(occ ? occ.Occasion_Name : "")}" placeholder="e.g. Family Trip, Wedding, Home Repair" />
+        </div>
+        <div class="field">
+          <label>Occasion Date</label>
+          <input type="date" id="fOccDate" value="${esc(occ ? occ.Event_Date : todayStr())}" />
+        </div>
+        <div class="field">
+          <label>Total Occasion Budget</label>
+          <input type="number" id="fOccBudget" value="${occ ? occ.Total_Budget : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="fOccStatus">
+            ${["Active", "Completed", "On Hold"].map(s =>
+              `<option value="${s}" ${occ && occ.Status === s ? "selected" : ""}>${s}</option>`
+            ).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.65rem;">
+        <label>Notes</label>
+        <input type="text" id="fOccNotes" value="${esc(occ ? occ.Notes : "")}" placeholder="Plan summary" />
+      </div>
+      <button class="btn" style="width:100%; margin-top:0.9rem;" onclick="saveOccasionForm('${occId || ""}')">
+        ${occ ? "Update Occasion" : "Create Occasion"}
+      </button>
+    `);
+  }
+
+  function saveOccasionForm(occId) {
+    const name = document.getElementById("fOccName").value.trim();
+    const budget = Number(document.getElementById("fOccBudget").value);
+    if (!name || budget <= 0) return alert("Occasion name and total budget are required.");
+
+    const rec = {
+      Occasion_ID: occId || uid("OCC"),
+      Occasion_Name: name,
+      Event_Date: document.getElementById("fOccDate").value || todayStr(),
+      Total_Budget: budget,
+      Status: document.getElementById("fOccStatus").value,
+      Notes: document.getElementById("fOccNotes").value.trim()
+    };
+
+    if (occId) {
+      const idx = db.occasions.findIndex(o => o.Occasion_ID === occId);
+      if (idx > -1) db.occasions[idx] = rec;
+    } else {
+      db.occasions.push(rec);
+    }
+    closeModal();
+    saveDatabase(`${occId ? "Update" : "Create"} occasion: ${name}`);
+  }
+
+  function deleteOccasion(occId) {
+    if (!confirm("Delete this occasion and all its planned expenses?")) return;
+    db.occasions = db.occasions.filter(o => o.Occasion_ID !== occId);
+    db.occasionExpenses = db.occasionExpenses.filter(e => e.Occasion_ID !== occId);
+    saveDatabase(`Delete occasion ${occId}`);
+  }
+
+  function openOccExpenseModal(occId, expId = null) {
+    const exp = expId ? db.occasionExpenses.find(e => e.Expense_ID === expId) : null;
+    openModal(exp ? "Edit Planned Expense" : "Add Planned Expense to Occasion", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Expense Item Name</label>
+          <input type="text" id="fExpName" value="${esc(exp ? exp.Item_Name : "")}" placeholder="e.g. Catering, Hotel, Decor" />
+        </div>
+        <div class="field">
+          <label>Planned Amount</label>
+          <input type="number" id="fExpPlan" value="${exp ? exp.Planned_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Amount Already Paid</label>
+          <input type="number" id="fExpPaid" value="${exp ? exp.Paid_Amount : 0}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Notes</label>
+          <input type="text" id="fExpNotes" value="${esc(exp ? exp.Notes : "")}" placeholder="Vendor or remark" />
+        </div>
+      </div>
+      <button class="btn btn-accent" style="width:100%; margin-top:0.9rem;" onclick="saveOccExpenseForm('${occId}', '${expId || ""}')">
+        ${exp ? "Update Expense" : "Add Expense Item"}
+      </button>
+    `);
+  }
+
+  function saveOccExpenseForm(occId, expId) {
+    const name = document.getElementById("fExpName").value.trim();
+    const plan = Number(document.getElementById("fExpPlan").value);
+    const paid = Number(document.getElementById("fExpPaid").value || 0);
+    if (!name || plan <= 0) return alert("Enter item name and planned amount.");
+
+    const status = paid >= plan ? "Completed" : (paid > 0 ? "Partial" : "Planned");
+    const rec = {
+      Expense_ID: expId || uid("EXP"),
+      Occasion_ID: occId,
+      Item_Name: name,
+      Planned_Amount: plan,
+      Paid_Amount: paid,
+      Status: status,
+      Notes: document.getElementById("fExpNotes").value.trim()
+    };
+
+    if (expId) {
+      const idx = db.occasionExpenses.findIndex(e => e.Expense_ID === expId);
+      if (idx > -1) db.occasionExpenses[idx] = rec;
+    } else {
+      db.occasionExpenses.push(rec);
+    }
+    closeModal();
+    saveDatabase(`${expId ? "Update" : "Add"} occasion expense: ${name}`);
+  }
+
+  function openExecuteExpenseModal(expId, mode) {
+    const exp = db.occasionExpenses.find(e => e.Expense_ID === expId);
+    if (!exp) return;
+    const rem = Math.max(0, Number(exp.Planned_Amount) - Number(exp.Paid_Amount));
+
+    if (mode === "full") {
+      exp.Paid_Amount = Math.max(Number(exp.Planned_Amount), Number(exp.Paid_Amount));
+      exp.Status = "Completed";
+      saveDatabase(`Complete expense: ${exp.Item_Name}`);
+      return;
+    }
+
+    openModal(`Partial Payment — ${exp.Item_Name}`, `
+      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
+        Planned: <strong>${fmt(exp.Planned_Amount)}</strong> • Paid so far: <strong>${fmt(exp.Paid_Amount)}</strong> • Remaining: <strong>${fmt(rem)}</strong>
+      </p>
+      <div class="field" style="margin-bottom:0.65rem;">
+        <label>Add Payment Amount Now</label>
+        <input type="number" id="fPartAmt" value="${rem}" placeholder="Enter amount" />
+      </div>
+      <div class="field" style="margin-bottom:0.85rem;">
+        <label>Update Note</label>
+        <input type="text" id="fPartNote" value="${esc(exp.Notes || "")}" />
+      </div>
+      <button class="btn btn-accent" style="width:100%;" onclick="applyPartialExpense('${expId}')">Save Payment</button>
+    `);
+  }
+
+  function applyPartialExpense(expId) {
+    const exp = db.occasionExpenses.find(e => e.Expense_ID === expId);
+    const addAmt = Number(document.getElementById("fPartAmt").value);
+    if (!exp || addAmt <= 0) return alert("Enter a valid payment amount.");
+
+    exp.Paid_Amount = Number(exp.Paid_Amount) + addAmt;
+    exp.Status = exp.Paid_Amount >= Number(exp.Planned_Amount) ? "Completed" : "Partial";
+    exp.Notes = document.getElementById("fPartNote").value.trim();
+    closeModal();
+    saveDatabase(`Partial payment (${addAmt}) on ${exp.Item_Name}`);
+  }
+
+  function deleteOccExpense(expId) {
+    if (!confirm("Delete this planned expense item?")) return;
+    db.occasionExpenses = db.occasionExpenses.filter(e => e.Expense_ID !== expId);
+    saveDatabase(`Delete occasion expense ${expId}`);
+  }
+
+  // =========================================================================
+  // 6. MODULE 3: LOANS & MONTHLY INSTALLMENTS (CRUD + MARK DONE)
+  // =========================================================================
+  function openLoanModal(loanId = null) {
+    const ln = loanId ? db.loans.find(l => l.Loan_ID === loanId) : null;
+    openModal(ln ? "Edit Loan Details" : "Setup New Loan", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Loan / Lender Name</label>
+          <input type="text" id="fLnName" value="${esc(ln ? ln.Loan_Name : "")}" placeholder="e.g. Home Loan, Credit Card Plan" />
+        </div>
+        <div class="field">
+          <label>Total Loan Amount</label>
+          <input type="number" id="fLnTotal" value="${ln ? ln.Total_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Monthly Installment Amount</label>
+          <input type="number" id="fLnInst" value="${ln ? ln.Installment_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Total Installments (Months)</label>
+          <input type="number" id="fLnCount" value="${ln ? ln.Total_Installments : 12}" />
+        </div>
+        <div class="field">
+          <label>Already Paid Amount</label>
+          <input type="number" id="fLnPaid" value="${ln ? ln.Amount_Paid : 0}" />
+        </div>
+        <div class="field">
+          <label>Next Installment Due Date</label>
+          <input type="date" id="fLnDue" value="${esc(ln ? ln.Next_Due_Date : todayStr())}" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.65rem;">
+        <label>Notes</label>
+        <input type="text" id="fLnNotes" value="${esc(ln ? ln.Notes : "")}" placeholder="Account ref or notes" />
+      </div>
+      <button class="btn" style="width:100%; margin-top:0.9rem;" onclick="saveLoanForm('${loanId || ""}')">
+        ${ln ? "Update Loan" : "Save Loan"}
+      </button>
+    `);
+  }
+
+  function saveLoanForm(loanId) {
+    const name = document.getElementById("fLnName").value.trim();
+    const total = Number(document.getElementById("fLnTotal").value);
+    const inst = Number(document.getElementById("fLnInst").value);
+    const count = Number(document.getElementById("fLnCount").value || 1);
+    const paid = Number(document.getElementById("fLnPaid").value || 0);
+    if (!name || total <= 0 || inst <= 0) return alert("Loan name, total amount, and installment amount are required.");
+
+    const isSettled = paid >= total;
+    const rec = {
+      Loan_ID: loanId || uid("LN"),
+      Loan_Name: name,
+      Total_Amount: total,
+      Installment_Amount: inst,
+      Total_Installments: count,
+      Paid_Installments: inst > 0 ? Math.min(count, Math.round(paid / inst)) : 0,
+      Amount_Paid: paid,
+      Next_Due_Date: document.getElementById("fLnDue").value || todayStr(),
+      Status: isSettled ? "Settled" : "Active",
+      Notes: document.getElementById("fLnNotes").value.trim()
+    };
+
+    if (loanId) {
+      const idx = db.loans.findIndex(l => l.Loan_ID === loanId);
+      if (idx > -1) db.loans[idx] = rec;
+    } else {
+      db.loans.push(rec);
+    }
+    closeModal();
+    saveDatabase(`${loanId ? "Update" : "Setup"} loan: ${name}`);
+  }
+
+  function deleteLoan(loanId) {
+    if (!confirm("Delete this loan and its payment history?")) return;
+    db.loans = db.loans.filter(l => l.Loan_ID !== loanId);
+    db.loanPayments = db.loanPayments.filter(p => p.Loan_ID !== loanId);
+    saveDatabase(`Delete loan ${loanId}`);
+  }
+
+  function openPayInstallmentModal(loanId) {
+    const ln = db.loans.find(l => l.Loan_ID === loanId);
+    if (!ln) return;
+    const rem = Math.max(0, Number(ln.Total_Amount) - Number(ln.Amount_Paid));
+    const defaultPay = Math.min(rem, Number(ln.Installment_Amount));
+
+    openModal(`Mark Installment Done — ${ln.Loan_Name}`, `
+      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
+        Current Remaining Balance: <strong>${fmt(rem)}</strong>
+      </p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Installment Amount Paid</label>
+          <input type="number" id="fPayAmt" value="${defaultPay}" />
+        </div>
+        <div class="field">
+          <label>Payment Date</label>
+          <input type="date" id="fPayDate" value="${todayStr()}" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.65rem;">
+        <label>Comment / Receipt Ref</label>
+        <input type="text" id="fPayComment" placeholder="e.g. Paid via online banking" />
+      </div>
+      <button class="btn btn-success" style="width:100%; margin-top:0.9rem;" onclick="confirmInstallmentDone('${loanId}')">
+        ✓ Confirm & Reduce Balance
+      </button>
+    `);
+  }
+
+  function confirmInstallmentDone(loanId) {
+    const ln = db.loans.find(l => l.Loan_ID === loanId);
+    const amt = Number(document.getElementById("fPayAmt").value);
+    const pDate = document.getElementById("fPayDate").value || todayStr();
+    const comment = document.getElementById("fPayComment").value.trim();
+    if (!ln || amt <= 0) return alert("Enter a valid payment amount.");
+
+    ln.Amount_Paid = Number(ln.Amount_Paid) + amt;
+    ln.Paid_Installments = Number(ln.Paid_Installments || 0) + 1;
+    if (ln.Amount_Paid >= Number(ln.Total_Amount)) {
+      ln.Amount_Paid = Number(ln.Total_Amount);
+      ln.Status = "Settled";
+    } else {
+      ln.Next_Due_Date = addOneMonth(ln.Next_Due_Date);
+    }
+
+    db.loanPayments.push({
+      Payment_ID: uid("PAY"),
+      Loan_ID: loanId,
+      Month: pDate.slice(0, 7),
+      Amount_Paid: amt,
+      Payment_Date: pDate,
+      Comment: comment
+    });
+
+    closeModal();
+    saveDatabase(`Installment paid (${amt}) for ${ln.Loan_Name}`);
+  }
+
+  function deleteLoanPayment(payId) {
+    const pay = db.loanPayments.find(p => p.Payment_ID === payId);
+    if (!pay || !confirm("Delete this payment record and restore the balance?")) return;
+    const ln = db.loans.find(l => l.Loan_ID === pay.Loan_ID);
+    if (ln) {
+      ln.Amount_Paid = Math.max(0, Number(ln.Amount_Paid) - Number(pay.Amount_Paid));
+      ln.Paid_Installments = Math.max(0, Number(ln.Paid_Installments || 1) - 1);
+      if (ln.Amount_Paid < Number(ln.Total_Amount)) ln.Status = "Active";
+    }
+    db.loanPayments = db.loanPayments.filter(p => p.Payment_ID !== payId);
+    saveDatabase(`Revert loan payment ${payId}`);
+  }
+
+  // =========================================================================
+  // 7. MODULE 4: DYNAMIC CUSTOM MANAGEMENT MODULES (CUSTOM COLUMNS)
+  // =========================================================================
+  function openNewModuleModal(editModId = null) {
+    const mod = editModId ? db.customModules.find(m => m.Module_ID === editModId) : null;
+    openModal(mod ? "Edit Custom Module" : "Create New Management Module", `
+      <div class="field" style="margin-bottom:0.7rem;">
+        <label>Module Name</label>
+        <input type="text" id="fModName" value="${esc(mod ? mod.Module_Name : "")}" placeholder="e.g. Investments, Subscriptions, Vehicle Log" />
+      </div>
+      <div class="field" style="margin-bottom:0.7rem;">
+        <label>Column Names (Comma-Separated)</label>
+        <input type="text" id="fModCols" value="${esc(mod ? mod.Columns.join(", ") : "Item Name, Amount, Date, Status, Notes")}" placeholder="Col 1, Col 2, Col 3" />
+      </div>
+      <p style="font-size:0.75rem; color:var(--muted); margin:0 0 0.85rem;">
+        Creates a dedicated tab in your app and a separate worksheet inside <strong>budget_database.xlsx</strong>.
+      </p>
+      <button class="btn" style="width:100%;" onclick="saveCustomModule('${editModId || ""}')">
+        ${mod ? "Update Module" : "Create Module"}
+      </button>
+    `);
+  }
+
+  function saveCustomModule(editModId) {
+    const name = document.getElementById("fModName").value.trim();
+    const cols = document.getElementById("fModCols").value.split(",").map(c => c.trim()).filter(Boolean);
+    if (!name || !cols.length) return alert("Enter a module name and at least one column name.");
+
+    if (editModId) {
+      const mod = db.customModules.find(m => m.Module_ID === editModId);
+      if (mod) {
+        mod.Module_Name = name;
+        mod.Columns = cols;
+      }
+    } else {
+      const newId = uid("MOD");
+      db.customModules.push({ Module_ID: newId, Module_Name: name, Columns: cols, Rows: [] });
+      selectedCustomModId = newId;
+    }
+    closeModal();
+    saveDatabase(`${editModId ? "Update" : "Create"} custom module: ${name}`);
+  }
+
+  function deleteCustomModule(modId) {
+    if (!confirm("Delete this entire custom module and its Excel sheet?")) return;
+    db.customModules = db.customModules.filter(m => m.Module_ID !== modId);
+    selectedCustomModId = db.customModules.length ? db.customModules[0].Module_ID : null;
+    saveDatabase(`Delete custom module ${modId}`);
+  }
+
+  function openCustomRowModal(modId, rowIdx = null) {
+    const mod = db.customModules.find(m => m.Module_ID === modId);
+    if (!mod) return;
+    const row = rowIdx !== null ? mod.Rows[rowIdx] : {};
+
+    const fieldsHtml = mod.Columns.map((col, idx) => `
+      <div class="field">
+        <label>${esc(col)}</label>
+        <input type="text" id="fCustCol_${idx}" value="${esc(row[col] ?? "")}" />
+      </div>
+    `).join("");
+
+    openModal(rowIdx !== null ? `Edit ${mod.Module_Name} Row` : `Add Row to ${mod.Module_Name}`, `
+      <div class="form-grid">${fieldsHtml}</div>
+      <button class="btn btn-accent" style="width:100%; margin-top:0.9rem;" onclick="saveCustomRow('${modId}', ${rowIdx === null ? "null" : rowIdx})">
+        Save Record
+      </button>
+    `);
+  }
+
+  function saveCustomRow(modId, rowIdx) {
+    const mod = db.customModules.find(m => m.Module_ID === modId);
+    if (!mod) return;
+    const newObj = {};
+    mod.Columns.forEach((col, idx) => {
+      newObj[col] = document.getElementById(`fCustCol_${idx}`).value.trim();
+    });
+    if (rowIdx !== null) mod.Rows[rowIdx] = newObj;
+    else mod.Rows.push(newObj);
+
+    closeModal();
+    saveDatabase(`Update ${mod.Module_Name}`);
+  }
+
+  function deleteCustomRow(modId, rowIdx) {
+    const mod = db.customModules.find(m => m.Module_ID === modId);
+    if (!mod || !confirm("Delete this row?")) return;
+    mod.Rows.splice(rowIdx, 1);
+    saveDatabase(`Delete row from ${mod.Module_Name}`);
+  }
+
+  // =========================================================================
+  // 8. RENDER ALL VIEWS
+  // =========================================================================
+  function renderAll() {
+    renderSalaryView();
+    renderOccasionsView();
+    renderLoansView();
+    renderCustomView();
+    renderOverviewView();
+  }
+
+  function renderSalaryView() {
+    const ym = document.getElementById("activeMonth").value || currentYM;
+    const mSals = db.salaries.filter(s => s.Month === ym);
+    const mAllocs = db.allocations.filter(a => a.Month === ym);
+
+    const totSalary = mSals.reduce((s, r) => s + Number(r.Amount || 0), 0);
+    const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
+    const unallocated = totSalary - totAlloc;
+    const savBuckets = mAllocs.filter(a => a.Bucket_Type === "Savings");
+    const savTarget = savBuckets.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
+    const savActual = savBuckets.reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+    const savPct = savTarget > 0 ? Math.min(100, Math.round((savActual / savTarget) * 100)) : 0;
+
+    document.getElementById("salKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Total Salary (${ym})</div><div class="val">${fmt(totSalary)}</div><div class="sub">${mSals.length} income source(s)</div></div>
+      <div class="kpi"><div class="lbl">Total Contributed</div><div class="val">${fmt(totAlloc)}</div><div class="sub">${mAllocs.length} bucket(s)</div></div>
+      <div class="kpi ${unallocated < 0 ? "danger" : ""}"><div class="lbl">Unallocated Balance</div><div class="val">${fmt(unallocated)}</div><div class="sub">${unallocated < 0 ? "Over-allocated!" : "Available to assign"}</div></div>
+      <div class="kpi"><div class="lbl">Savings Goal (${savPct}%)</div><div class="val">${fmt(savActual)}</div><div class="sub">Target: ${fmt(savTarget)}</div></div>
     `;
 
-    document.getElementById("salaryTable").innerHTML = `
-      <tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Status</th><th>Notes</th><th>Action</th></tr>
-      ${db.salary.map((r, i) => `
-        <tr>
-          <td>${r.Date || ""}</td>
-          <td><span class="badge ${r.Type === "Income" ? "b-green" : "b-red"}">${r.Type}</span></td>
-          <td><strong>${r.Category}</strong></td>
-          <td>${fmt(r.Amount)}</td>
-          <td><span class="badge ${r.Payment_Status === "Completed" ? "b-green" : "b-yellow"}">${r.Payment_Status}</span></td>
-          <td>${r.Notes || ""}</td>
-          <td><button class="sm secondary" onclick="toggleSalaryStatus(${i})">Toggle Status</button></td>
-        </tr>
-      `).join("")}
+    // Salaries Table
+    document.getElementById("salariesTable").innerHTML = mSals.length ? `
+      <table>
+        <thead><tr><th>Source</th><th>Date</th><th>Amount</th><th>Notes</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${mSals.map(s => `
+            <tr>
+              <td><strong>${esc(s.Source_Name)}</strong></td>
+              <td>${esc(s.Date)}</td>
+              <td><strong>${fmt(s.Amount)}</strong></td>
+              <td>${esc(s.Notes)}</td>
+              <td class="actions-cell">
+                <button class="btn btn-xs btn-outline" onclick="openSalaryModal('${s.ID}')">Edit</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteSalary('${s.ID}')">Del</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No salaries recorded for ${ym}. Tap <strong>+ Add Salary / Income</strong>.</div>`;
+
+    // Allocations Table
+    document.getElementById("allocTable").innerHTML = mAllocs.length ? `
+      <table>
+        <thead><tr><th>Bucket / Task</th><th>Type</th><th>Allocated</th><th>Used / Saved</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${mAllocs.map(a => {
+            const bCls = a.Status === "Achieved" ? "b-green" : a.Status === "In Progress" ? "b-yellow" : "b-teal";
+            return `
+              <tr>
+                <td><strong>${esc(a.Category_Name)}</strong><br><small style="color:var(--muted)">${esc(a.Notes)}</small></td>
+                <td><span class="badge b-teal">${esc(a.Bucket_Type)}</span></td>
+                <td>${fmt(a.Allocated_Amount)}</td>
+                <td><strong>${fmt(a.Actual_Used)}</strong></td>
+                <td><span class="badge ${bCls}">${esc(a.Status)}</span></td>
+                <td class="actions-cell">
+                  <button class="btn btn-xs btn-outline" onclick="openAllocModal('${a.ID}')">Edit</button>
+                  <button class="btn btn-xs btn-danger" onclick="deleteAlloc('${a.ID}')">Del</button>
+                </td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No contributions set for ${ym}. Tap <strong>+ Add Contribution</strong> to allocate bills & savings.</div>`;
+
+    // History Table
+    const sortedHist = [...db.monthlyHistory].sort((a, b) => String(b.Month).localeCompare(String(a.Month)));
+    document.getElementById("historyTable").innerHTML = sortedHist.length ? `
+      <table>
+        <thead><tr><th>Month</th><th>Salary</th><th>Expenses</th><th>Savings</th><th>Goal</th><th>Notes</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${sortedHist.map(h => `
+            <tr>
+              <td><strong>${esc(h.Month)}</strong></td>
+              <td>${fmt(h.Total_Salary)}</td>
+              <td>${fmt(h.Total_Expenses)}</td>
+              <td><strong>${fmt(h.Savings_Achieved)}</strong></td>
+              <td><span class="badge ${h.Goal_Status === "Achieved" ? "b-green" : "b-yellow"}">${esc(h.Goal_Status)}</span></td>
+              <td>${esc(h.Notes)}</td>
+              <td class="actions-cell">
+                <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal('${h.ID}')">Edit</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteHistory('${h.ID}')">Del</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No archived months yet. Tap <strong>✓ Save Month to History</strong> once your month is complete.</div>`;
+  }
+
+  function renderOccasionsView() {
+    const totOccBudget = db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0);
+    const totOccPaid = db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+    const totOccRem = totOccBudget - totOccPaid;
+
+    document.getElementById("occKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Occasions</div><div class="val">${db.occasions.length}</div></div>
+      <div class="kpi"><div class="lbl">Total Budget</div><div class="val">${fmt(totOccBudget)}</div></div>
+      <div class="kpi"><div class="lbl">Total Executed</div><div class="val">${fmt(totOccPaid)}</div></div>
+      <div class="kpi ${totOccRem < 0 ? "danger" : ""}"><div class="lbl">Remaining Budget</div><div class="val">${fmt(totOccRem)}</div></div>
     `;
 
-    // 2. Task calculations
-    const taskAllocTotal = db.tasks.reduce((s, t) => s + Number(t.Allocated_Budget), 0);
-    const taskSpentTotal = db.tasks.reduce((s, t) => s + Number(t.Actual_Spent), 0);
-    const taskRemTotal = taskAllocTotal - taskSpentTotal;
+    const container = document.getElementById("occasionsContainer");
+    if (!db.occasions.length) {
+      container.innerHTML = `<div class="empty-state">No occasions planned yet. Tap <strong>+ New Occasion</strong> to set a budget first.</div>`;
+      return;
+    }
 
-    document.getElementById("taskKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Planned Budget</div><div class="val">${fmt(taskAllocTotal)}</div></div>
-      <div class="kpi"><div class="lbl">Total Spent</div><div class="val">${fmt(taskSpentTotal)}</div></div>
-      <div class="kpi"><div class="lbl">Remaining Budget</div><div class="val">${fmt(taskRemTotal)}</div></div>
-    `;
+    container.innerHTML = db.occasions.map(occ => {
+      const items = db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID);
+      const plannedSum = items.reduce((s, e) => s + Number(e.Planned_Amount || 0), 0);
+      const paidSum = items.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+      const pct = Number(occ.Total_Budget) > 0 ? Math.min(100, Math.round((paidSum / Number(occ.Total_Budget)) * 100)) : 0;
 
-    document.getElementById("taskTable").innerHTML = `
-      <tr><th>Task</th><th>Due</th><th>Budget</th><th>Spent</th><th>Remaining</th><th>Status</th><th>Notes</th><th>Manage</th></tr>
-      ${db.tasks.map((t, i) => {
-        const rem = Number(t.Allocated_Budget) - Number(t.Actual_Spent);
-        const badgeCls = t.Completion_Status === "Fully Completed" ? "b-green" : (t.Completion_Status === "Partially Completed" ? "b-yellow" : "b-red");
-        return `
-          <tr>
-            <td><strong>${t.Task_Name}</strong></td>
-            <td>${t.Due_Date || ""}</td>
-            <td>${fmt(t.Allocated_Budget)}</td>
-            <td>${fmt(t.Actual_Spent)}</td>
-            <td>${fmt(rem)}</td>
-            <td><span class="badge ${badgeCls}">${t.Completion_Status}</span></td>
-            <td>${t.Notes || ""}</td>
-            <td style="white-space:nowrap;">
-              <button class="sm" onclick="logTaskExpense(${i}, 'partial')">+ Partial</button>
-              <button class="sm success-btn" onclick="logTaskExpense(${i}, 'full')">Complete Full</button>
-            </td>
-          </tr>
-        `;
-      }).join("")}
-    `;
+      return `
+        <div class="item-box">
+          <div class="item-box-top">
+            <div>
+              <div class="item-title">${esc(occ.Occasion_Name)} <span class="badge b-teal">${esc(occ.Status)}</span></div>
+              <div class="item-meta">Date: ${esc(occ.Event_Date)} • Budget: <strong>${fmt(occ.Total_Budget)}</strong> • Planned: ${fmt(plannedSum)} • Spent: <strong>${fmt(paidSum)}</strong> (${pct}%)</div>
+              ${occ.Notes ? `<div class="item-meta">${esc(occ.Notes)}</div>` : ""}
+            </div>
+            <div class="actions-cell">
+              <button class="btn btn-xs btn-accent" onclick="openOccExpenseModal('${occ.Occasion_ID}')">+ Expense</button>
+              <button class="btn btn-xs btn-outline" onclick="openOccasionModal('${occ.Occasion_ID}')">Edit</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteOccasion('${occ.Occasion_ID}')">Del</button>
+            </div>
+          </div>
+          <div class="pbar"><div class="pfill ${paidSum > Number(occ.Total_Budget) ? "over" : pct >= 100 ? "done" : ""}" style="width:${pct}%"></div></div>
 
-    // 3. Loan calculations
-    const loanPrincipal = db.loans.reduce((s, l) => s + Number(l.Total_Loan_Amount), 0);
-    const loanPaid = db.loans.reduce((s, l) => s + Number(l.Amount_Paid), 0);
-    const loanRem = Math.max(0, loanPrincipal - loanPaid);
+          ${items.length ? `
+            <div class="table-wrap" style="margin-top:0.75rem;">
+              <table>
+                <thead><tr><th>Planned Item</th><th>Planned</th><th>Paid</th><th>Status</th><th>Execute / Manage</th></tr></thead>
+                <tbody>
+                  ${items.map(e => {
+                    const bCls = e.Status === "Completed" ? "b-green" : e.Status === "Partial" ? "b-yellow" : "b-teal";
+                    return `
+                      <tr>
+                        <td><strong>${esc(e.Item_Name)}</strong><br><small style="color:var(--muted)">${esc(e.Notes)}</small></td>
+                        <td>${fmt(e.Planned_Amount)}</td>
+                        <td><strong>${fmt(e.Paid_Amount)}</strong></td>
+                        <td><span class="badge ${bCls}">${esc(e.Status)}</span></td>
+                        <td class="actions-cell">
+                          ${e.Status !== "Completed" ? `
+                            <button class="btn btn-xs btn-warn" onclick="openExecuteExpenseModal('${e.Expense_ID}', 'partial')">Partial</button>
+                            <button class="btn btn-xs btn-success" onclick="openExecuteExpenseModal('${e.Expense_ID}', 'full')">Full</button>
+                          ` : ""}
+                          <button class="btn btn-xs btn-outline" onclick="openOccExpenseModal('${occ.Occasion_ID}', '${e.Expense_ID}')">Edit</button>
+                          <button class="btn btn-xs btn-danger" onclick="deleteOccExpense('${e.Expense_ID}')">Del</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : `<div style="font-size:0.78rem; color:var(--muted); margin-top:0.6rem;">No planned expense items yet. Tap <strong>+ Expense</strong> above.</div>`}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderLoansView() {
+    const totPrincipal = db.loans.reduce((s, l) => s + Number(l.Total_Amount || 0), 0);
+    const totPaid = db.loans.reduce((s, l) => s + Number(l.Amount_Paid || 0), 0);
+    const totRem = Math.max(0, totPrincipal - totPaid);
+    const monthlyCommitment = db.loans.filter(l => l.Status !== "Settled").reduce((s, l) => s + Number(l.Installment_Amount || 0), 0);
 
     document.getElementById("loanKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Loans</div><div class="val">${fmt(loanPrincipal)}</div></div>
-      <div class="kpi"><div class="lbl">Total Paid</div><div class="val">${fmt(loanPaid)}</div></div>
-      <div class="kpi"><div class="lbl">Remaining Debt</div><div class="val">${fmt(loanRem)}</div></div>
+      <div class="kpi"><div class="lbl">Total Principal</div><div class="val">${fmt(totPrincipal)}</div></div>
+      <div class="kpi"><div class="lbl">Total Paid</div><div class="val">${fmt(totPaid)}</div></div>
+      <div class="kpi warn"><div class="lbl">Remaining Balance</div><div class="val">${fmt(totRem)}</div></div>
+      <div class="kpi"><div class="lbl">Monthly Due</div><div class="val">${fmt(monthlyCommitment)}</div></div>
     `;
 
-    document.getElementById("loanTable").innerHTML = `
-      <tr><th>Loan</th><th>Total</th><th>Installment</th><th>Paid</th><th>Balance</th><th>Status</th><th>Comments</th><th>Action</th></tr>
-      ${db.loans.map((l, i) => {
-        const bal = Math.max(0, Number(l.Total_Loan_Amount) - Number(l.Amount_Paid));
-        const isSettled = l.Status === "Settled" || bal === 0;
+    const container = document.getElementById("loansContainer");
+    if (!db.loans.length) {
+      container.innerHTML = `<div class="empty-state">No loans configured. Tap <strong>+ Setup New Loan</strong> to add one.</div>`;
+    } else {
+      container.innerHTML = db.loans.map(ln => {
+        const rem = Math.max(0, Number(ln.Total_Amount) - Number(ln.Amount_Paid));
+        const isSettled = ln.Status === "Settled" || rem === 0;
+        const pct = Number(ln.Total_Amount) > 0 ? Math.min(100, Math.round((Number(ln.Amount_Paid) / Number(ln.Total_Amount)) * 100)) : 0;
+
         return `
-          <tr>
-            <td><strong>${l.Lender_Or_Loan_Name}</strong><br><small style="color:var(--muted)">Due: ${l.Next_Due_Date || "N/A"}</small></td>
-            <td>${fmt(l.Total_Loan_Amount)}</td>
-            <td>${fmt(l.Installment_Amount)}</td>
-            <td>${fmt(l.Amount_Paid)}</td>
-            <td><strong>${fmt(bal)}</strong></td>
-            <td><span class="badge ${isSettled ? "b-green" : "b-yellow"}">${isSettled ? "Settled" : l.Status}</span></td>
-            <td>${l.Comments || ""}</td>
-            <td style="white-space:nowrap;">
-              ${isSettled ? `Settled (${l.Settlement_Date || "Done"})` : `
-                <button class="sm" onclick="payLoanInstallment(${i}, false)">Pay Installment</button>
-                <button class="sm success-btn" onclick="payLoanInstallment(${i}, true)">Settle Full</button>
-              `}
-            </td>
-          </tr>
+          <div class="item-box">
+            <div class="item-box-top">
+              <div>
+                <div class="item-title">${esc(ln.Loan_Name)} <span class="badge ${isSettled ? "b-green" : "b-yellow"}">${isSettled ? "Settled" : "Active"}</span></div>
+                <div class="item-meta">
+                  Monthly Installment: <strong>${fmt(ln.Installment_Amount)}</strong> • Progress: <strong>${ln.Paid_Installments}/${ln.Total_Installments}</strong> • Next Due: <strong>${esc(ln.Next_Due_Date)}</strong>
+                </div>
+                <div class="item-meta">
+                  Total: ${fmt(ln.Total_Amount)} • Paid: ${fmt(ln.Amount_Paid)} • Remaining: <strong style="color:var(--primary)">${fmt(rem)}</strong>
+                </div>
+              </div>
+              <div class="actions-cell">
+                ${!isSettled ? `<button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">✓ Mark Done</button>` : ""}
+                <button class="btn btn-xs btn-outline" onclick="openLoanModal('${ln.Loan_ID}')">Edit</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteLoan('${ln.Loan_ID}')">Del</button>
+              </div>
+            </div>
+            <div class="pbar"><div class="pfill ${isSettled ? "done" : ""}" style="width:${pct}%"></div></div>
+          </div>
         `;
-      }).join("")}
-    `;
+      }).join("");
+    }
 
-    // 0. Dashboard Summary KPIs
-    document.getElementById("dashKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Net Savings</div><div class="val">${fmt(actualSavings)}</div></div>
-      <div class="kpi"><div class="lbl">Savings Goal Progress</div><div class="val">${goalPct}%</div></div>
-      <div class="kpi"><div class="lbl">Task Budget Left</div><div class="val">${fmt(taskRemTotal)}</div></div>
-      <div class="kpi"><div class="lbl">Total Loan Balance</div><div class="val">${fmt(loanRem)}</div></div>
+    // Payments Ledger
+    const sortedPays = [...db.loanPayments].reverse();
+    document.getElementById("loanPaymentsTable").innerHTML = sortedPays.length ? `
+      <table>
+        <thead><tr><th>Date</th><th>Loan</th><th>Paid</th><th>Comment</th><th>Action</th></tr></thead>
+        <tbody>
+          ${sortedPays.map(p => {
+            const ln = db.loans.find(l => l.Loan_ID === p.Loan_ID);
+            return `
+              <tr>
+                <td>${esc(p.Payment_Date)}</td>
+                <td><strong>${esc(ln ? ln.Loan_Name : p.Loan_ID)}</strong></td>
+                <td><strong>${fmt(p.Amount_Paid)}</strong></td>
+                <td>${esc(p.Comment)}</td>
+                <td><button class="btn btn-xs btn-danger" onclick="deleteLoanPayment('${p.Payment_ID}')">Undo</button></td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No installments marked done yet.</div>`;
+  }
+
+  function renderCustomView() {
+    const selector = document.getElementById("customModulesSelector");
+    const area = document.getElementById("activeCustomModuleArea");
+
+    if (!db.customModules.length) {
+      selector.innerHTML = "";
+      area.innerHTML = `<div class="card"><div class="empty-state">No custom modules created yet. Tap <strong>+ Create New Module</strong> to build your own table with custom columns.</div></div>`;
+      return;
+    }
+
+    if (!db.customModules.some(m => m.Module_ID === selectedCustomModId)) {
+      selectedCustomModId = db.customModules[0].Module_ID;
+    }
+
+    selector.innerHTML = db.customModules.map(m => `
+      <button class="btn btn-xs ${m.Module_ID === selectedCustomModId ? "" : "btn-outline"}" onclick="selectedCustomModId='${m.Module_ID}'; renderCustomView();">
+        ${esc(m.Module_Name)} (${m.Rows.length})
+      </button>
+    `).join("");
+
+    const mod = db.customModules.find(m => m.Module_ID === selectedCustomModId);
+    area.innerHTML = `
+      <div class="card">
+        <div class="card-hdr">
+          <h2>📋 ${esc(mod.Module_Name)}</h2>
+          <div class="actions-cell">
+            <button class="btn btn-xs btn-accent" onclick="openCustomRowModal('${mod.Module_ID}')">+ Add Row</button>
+            <button class="btn btn-xs btn-outline" onclick="openNewModuleModal('${mod.Module_ID}')">Columns</button>
+            <button class="btn btn-xs btn-danger" onclick="deleteCustomModule('${mod.Module_ID}')">Delete Module</button>
+          </div>
+        </div>
+        ${mod.Rows.length ? `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  ${mod.Columns.map(c => `<th>${esc(c)}</th>`).join("")}
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${mod.Rows.map((r, rIdx) => `
+                  <tr>
+                    ${mod.Columns.map(c => `<td>${esc(r[c] ?? "")}</td>`).join("")}
+                    <td class="actions-cell">
+                      <button class="btn btn-xs btn-outline" onclick="openCustomRowModal('${mod.Module_ID}', ${rIdx})">Edit</button>
+                      <button class="btn btn-xs btn-danger" onclick="deleteCustomRow('${mod.Module_ID}', ${rIdx})">Del</button>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div class="empty-state">No records in ${esc(mod.Module_Name)} yet. Tap <strong>+ Add Row</strong>.</div>`}
+      </div>
     `;
   }
 
+  function renderOverviewView() {
+    const ym = document.getElementById("activeMonth").value || currentYM;
+    const totSal = db.salaries.filter(s => s.Month === ym).reduce((s, r) => s + Number(r.Amount || 0), 0);
+    const savActual = db.allocations.filter(a => a.Month === ym && a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+    const occRem = db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0) - db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+    const loanRem = Math.max(0, db.loans.reduce((s, l) => s + Number(l.Total_Amount || 0), 0) - db.loans.reduce((s, l) => s + Number(l.Amount_Paid || 0), 0));
+
+    document.getElementById("ovKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">${ym} Salary</div><div class="val">${fmt(totSal)}</div></div>
+      <div class="kpi"><div class="lbl">${ym} Savings</div><div class="val">${fmt(savActual)}</div></div>
+      <div class="kpi"><div class="lbl">Occasion Budget Left</div><div class="val">${fmt(occRem)}</div></div>
+      <div class="kpi warn"><div class="lbl">Total Loan Debt</div><div class="val">${fmt(loanRem)}</div></div>
+    `;
+
+    const activeLoans = db.loans.filter(l => l.Status !== "Settled" && Number(l.Total_Amount) > Number(l.Amount_Paid));
+    document.getElementById("ovLoansList").innerHTML = activeLoans.length ? activeLoans.map(ln => `
+      <div class="item-box" style="margin-bottom:0.5rem;">
+        <div class="item-box-top">
+          <div>
+            <div class="item-title">${esc(ln.Loan_Name)}</div>
+            <div class="item-meta">Installment: <strong>${fmt(ln.Installment_Amount)}</strong> • Due: ${esc(ln.Next_Due_Date)} • Rem: ${fmt(Number(ln.Total_Amount) - Number(ln.Amount_Paid))}</div>
+          </div>
+          <button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">✓ Mark Done</button>
+        </div>
+      </div>
+    `).join("") : `<div class="empty-state">All loans settled!</div>`;
+
+    document.getElementById("ovOccasionsList").innerHTML = db.occasions.length ? db.occasions.map(occ => {
+      const paid = db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID).reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+      const pct = Number(occ.Total_Budget) > 0 ? Math.min(100, Math.round((paid / Number(occ.Total_Budget)) * 100)) : 0;
+      return `
+        <div class="item-box" style="margin-bottom:0.5rem;">
+          <div class="item-box-top">
+            <div>
+              <div class="item-title">${esc(occ.Occasion_Name)}</div>
+              <div class="item-meta">Spent ${fmt(paid)} of ${fmt(occ.Total_Budget)} (${pct}%)</div>
+            </div>
+            <span class="badge b-teal">${esc(occ.Event_Date)}</span>
+          </div>
+          <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join("") : `<div class="empty-state">No occasions planned yet.</div>`;
+
+    const recentHist = [...db.monthlyHistory].sort((a, b) => String(b.Month).localeCompare(String(a.Month))).slice(0, 4);
+    document.getElementById("ovHistoryTable").innerHTML = recentHist.length ? `
+      <table>
+        <thead><tr><th>Month</th><th>Salary</th><th>Expenses</th><th>Savings</th><th>Status</th></tr></thead>
+        <tbody>
+          ${recentHist.map(h => `
+            <tr>
+              <td><strong>${esc(h.Month)}</strong></td>
+              <td>${fmt(h.Total_Salary)}</td>
+              <td>${fmt(h.Total_Expenses)}</td>
+              <td><strong>${fmt(h.Savings_Achieved)}</strong></td>
+              <td><span class="badge ${h.Goal_Status === "Achieved" ? "b-green" : "b-yellow"}">${esc(h.Goal_Status)}</span></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No monthly history archived yet.</div>`;
+  }
+
+  // Boot
   loadDatabase();
 </script>
 </body>
