@@ -1,1657 +1,681 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#080b14">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Sleek, offline-first engagement & event intelligence app with budget tracking, catering planner, and data portability.">
-<title>WAVE//PLANNER — Engagement & Event Intelligence</title>
-<style>
-:root {
-  color-scheme: dark;
-  --bg: #080b14;
-  --panel: #101625;
-  --panel2: #141d2e;
-  --border: #253149;
-  --text: #eaf1ff;
-  --muted: #8999b6;
-  --cyan: #43f5df;
-  --blue: #729bff;
-  --green: #61f6a6;
-  --red: #ff637e;
-  --yellow: #ffd36b;
-  --purple: #b99aff;
-  --pink: #ff85c0;
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Budget & Financial Manager</title>
+  <!-- SheetJS for reading & writing real .xlsx files -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e3a3a;
+      --accent: #2e5a5a;
+      --bg: #f4f7f7;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --success: #166534;
+      --success-bg: #dcfce7;
+      --warn: #854d0e;
+      --warn-bg: #fef9c3;
+      --danger: #991b1b;
+      --danger-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 3rem; }
+    header { background: var(--primary); color: #fff; padding: 1rem 1.25rem; }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.85; }
+    .container { max-width: 960px; margin: 1rem auto; padding: 0 0.75rem; }
+    
+    /* Connection Bar */
+    .conn-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.85rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+    }
+    .conn-bar input { flex: 1; min-width: 180px; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; }
+    button {
+      background: var(--accent); color: #fff; border: none; border-radius: 6px;
+      padding: 0.55rem 0.9rem; font-weight: 600; cursor: pointer; font-size: 0.88rem;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: #475569; }
+    button.success-btn { background: #15803d; }
+    button.sm { padding: 0.3rem 0.6rem; font-size: 0.78rem; }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    /* Status Banner */
+    #statusBanner {
+      padding: 0.65rem 0.9rem; border-radius: 8px; margin-bottom: 1rem;
+      background: #e2e8f0; font-size: 0.88rem; font-weight: 500;
+    }
 
-body {
-  margin: 0;
-  background: radial-gradient(ellipse at 50% -10%, #19324d 0%, transparent 60%), var(--bg);
-  color: var(--text);
-  font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-  min-height: 100vh;
-  padding-bottom: calc(75px + var(--safe-bottom));
-  overflow-x: hidden;
-}
+    /* Tabs */
+    .tabs { display: flex; gap: 0.4rem; overflow-x: auto; margin-bottom: 1rem; }
+    .tab-btn {
+      background: #e2e8f0; color: var(--text); border-radius: 8px; padding: 0.6rem 1rem;
+      white-space: nowrap; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem; margin-bottom: 1rem;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-bottom: 3px solid var(--primary);
+      border-radius: 8px; padding: 0.75rem;
+    }
+    .kpi .lbl { font-size: 0.75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi .val { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 0.25rem; }
 
-/* Buttons & Controls */
-button, input, select, textarea { font: inherit; }
+    /* Cards & Forms */
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; margin-bottom: 1rem;
+    }
+    .card h3 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--primary); }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem;
+    }
+    input, select {
+      width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;
+    }
 
-button {
-  cursor: pointer;
-  color: var(--text);
-  background: #19243a;
-  border: 1px solid #334562;
-  border-radius: 10px;
-  padding: 10px 14px;
-  min-height: 44px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.15s ease-in-out;
-}
-button:hover { border-color: var(--cyan); filter: brightness(1.1); }
-button:active { transform: scale(0.98); }
-button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-button.primary {
-  color: #031613;
-  background: var(--cyan);
-  border-color: var(--cyan);
-  font-weight: 750;
-}
-button.primary:hover { background: #35ded0; border-color: #35ded0; }
-
-button.secondary {
-  background: rgba(114, 155, 255, 0.15);
-  border-color: rgba(114, 155, 255, 0.4);
-  color: var(--blue);
-}
-
-button.danger {
-  background: rgba(255, 99, 126, 0.12);
-  border-color: rgba(255, 99, 126, 0.4);
-  color: var(--red);
-}
-
-button.icon-btn {
-  padding: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 10px;
-}
-
-input, select, textarea {
-  width: 100%;
-  color: var(--text);
-  background: #0a1120;
-  border: 1px solid #30405a;
-  border-radius: 9px;
-  padding: 10px 12px;
-  min-height: 44px;
-  outline: none;
-  transition: border-color 0.2s;
-}
-input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; }
-
-/* Header & Typography */
-header {
-  padding: 20px max(18px, calc((100% - 1280px)/2)) 16px;
-  border-bottom: 1px solid #1e2b41;
-  background: rgba(8, 11, 20, 0.85);
-  backdrop-filter: blur(12px);
-  position: sticky;
-  top: 0;
-  z-index: 40;
-}
-.brandrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.brand { font-size: 13px; letter-spacing: 3px; color: var(--cyan); font-weight: 800; display: flex; align-items: center; gap: 8px; }
-h1 { font-size: clamp(22px, 4vw, 34px); line-height: 1.15; margin: 4px 0 2px; font-weight: 800; letter-spacing: -0.5px; }
-h2 { font-size: 16px; margin: 0 0 14px; font-weight: 700; color: var(--text); display: flex; align-items: center; justify-content: space-between; }
-h3 { font-size: 14px; margin: 0 0 8px; }
-
-.muted { color: var(--muted); }
-.tiny { font-size: 11px; color: var(--muted); }
-.eyebrow { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-
-.statuspill {
-  display: inline-flex; align-items: center; gap: 6px;
-  border: 1px solid var(--border); border-radius: 20px;
-  padding: 4px 10px; font-size: 11px; background: rgba(16, 22, 37, 0.6);
-}
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
-.dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
-
-/* App Layout Container */
-.container { max-width: 1280px; margin: auto; padding: 18px 16px 40px; }
-
-/* Grid Layout */
-.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
-.card {
-  grid-column: span 4;
-  min-width: 0; padding: 18px;
-  background: linear-gradient(145deg, #141e30, #0d1321);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.25);
-  position: relative;
-}
-.span3 { grid-column: span 3; }
-.span4 { grid-column: span 4; }
-.span5 { grid-column: span 5; }
-.span6 { grid-column: span 6; }
-.span7 { grid-column: span 7; }
-.span8 { grid-column: span 8; }
-.span12 { grid-column: span 12; }
-
-/* Dynamic Colors */
-.cyan { color: var(--cyan); }
-.green { color: var(--green); }
-.yellow { color: var(--yellow); }
-.red { color: var(--red); }
-.blue { color: var(--blue); }
-.purple { color: var(--purple); }
-
-/* Value Cards */
-.value { font-size: clamp(24px, 3.2vw, 32px); font-weight: 800; letter-spacing: -0.5px; margin: 4px 0; }
-.unit { font-size: 12px; color: var(--muted); font-weight: 500; }
-
-.statrow {
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 8px 0; border-bottom: 1px solid #1f2c42; font-size: 12px;
-}
-.statrow:last-child { border-bottom: 0; }
-.statrow strong { text-align: right; word-break: break-all; }
-
-/* Progress Meter */
-.meter { height: 8px; background: #253149; border-radius: 20px; overflow: hidden; margin: 8px 0 12px; position: relative; }
-.meter span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--cyan)); transition: width 0.4s ease-out; }
-.meter.danger span { background: linear-gradient(90deg, var(--yellow), var(--red)); }
-.meter.success span { background: linear-gradient(90deg, var(--cyan), var(--green)); }
-
-/* Dynamic Navigation Tabs */
-.tab-bar {
-  display: flex;
-  background: rgba(16, 22, 37, 0.95);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 4px;
-  margin-bottom: 18px;
-  gap: 4px;
-  overflow-x: auto;
-}
-.tab-btn {
-  flex: 1;
-  min-width: 120px;
-  padding: 10px 12px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  border-radius: 10px;
-  justify-content: center;
-  white-space: nowrap;
-}
-.tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
-.tab-btn.active {
-  background: #1d2a42;
-  color: var(--cyan);
-  border: 1px solid rgba(67, 245, 223, 0.3);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-}
-
-/* Sticky iOS Mobile Bottom Tab Bar */
-@media (max-width: 640px) {
-  .tab-bar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    margin: 0;
-    border-radius: 0;
-    border-top: 1px solid var(--border);
-    border-left: none; border-right: none; border-bottom: none;
-    z-index: 50;
-    padding: 6px 8px calc(6px + var(--safe-bottom));
-    background: rgba(10, 16, 29, 0.94);
-    backdrop-filter: blur(16px);
-  }
-  .tab-btn {
-    flex-direction: column;
-    gap: 3px;
-    padding: 6px 4px;
-    font-size: 10px;
-    min-width: 0;
-    min-height: 48px;
-  }
-  .tab-btn svg { width: 18px; height: 18px; }
-}
-
-/* Modals & Dialogs */
-.modal-overlay {
-  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(3, 7, 14, 0.82);
-  backdrop-filter: blur(8px);
-  z-index: 100;
-  display: flex; align-items: center; justify-content: center;
-  padding: 16px;
-  opacity: 0; pointer-events: none;
-  transition: opacity 0.25s ease;
-}
-.modal-overlay.open { opacity: 1; pointer-events: auto; }
-.modal-card {
-  background: linear-gradient(155deg, #141e30, #0a1120);
-  border: 1px solid #334562;
-  border-radius: 20px;
-  width: 100%; max-width: 540px;
-  max-height: 90vh; overflow-y: auto;
-  padding: 22px;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.6);
-  transform: translateY(12px);
-  transition: transform 0.25s ease;
-}
-.modal-overlay.open .modal-card { transform: translateY(0); }
-.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-
-/* Event Banner */
-.banner {
-  background: linear-gradient(135deg, rgba(67, 245, 223, 0.1), rgba(114, 155, 255, 0.05)), #101726;
-  border: 1px solid rgba(67, 245, 223, 0.25);
-  border-radius: 16px;
-  padding: 18px 20px;
-  margin-bottom: 16px;
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
-}
-.countdown-grid { display: flex; gap: 10px; text-align: center; }
-.countdown-box {
-  background: #080d1a; border: 1px solid #23324b;
-  border-radius: 10px; padding: 6px 12px; min-width: 58px;
-}
-.countdown-box .num { font-size: 20px; font-weight: 800; color: var(--cyan); }
-.countdown-box .lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
-
-/* Item Lists & Cards */
-.item-card {
-  background: #0a1120;
-  border: 1px solid #202c40;
-  border-radius: 12px;
-  padding: 14px;
-  margin-bottom: 10px;
-  transition: border-color 0.2s, transform 0.15s;
-}
-.item-card:hover { border-color: #314463; }
-.item-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
-
-.badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 8px; border-radius: 6px;
-  background: #1c2940; color: var(--cyan);
-  font-size: 11px; font-weight: 600;
-}
-.badge.paid { background: rgba(97, 246, 166, 0.15); color: var(--green); border: 1px solid rgba(97, 246, 166, 0.3); }
-.badge.partial { background: rgba(255, 211, 107, 0.15); color: var(--yellow); border: 1px solid rgba(255, 211, 107, 0.3); }
-.badge.unpaid { background: rgba(255, 99, 126, 0.15); color: var(--red); border: 1px solid rgba(255, 99, 126, 0.3); }
-
-/* Quick Action Row */
-.action-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-
-/* Toast Notification */
-.toast-container {
-  position: fixed; top: 20px; right: 20px; z-index: 200;
-  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
-}
-.toast {
-  background: #142136; border: 1px solid var(--cyan);
-  color: var(--text); padding: 12px 18px; border-radius: 10px;
-  font-size: 13px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-  pointer-events: auto; animation: toastIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
-}
-@keyframes toastIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-
-/* Responsive adjustments */
-@media (max-width: 900px) {
-  .card, .span3, .span4, .span5, .span6, .span7, .span8 { grid-column: span 6; }
-  .span12 { grid-column: span 12; }
-}
-@media (max-width: 600px) {
-  .card, .span3, .span4, .span5, .span6, .span7, .span8, .span12 { grid-column: span 12; }
-  header { padding-top: 14px; }
-  .banner { flex-direction: column; align-items: flex-start; }
-  .countdown-grid { width: 100%; justify-content: space-between; }
-  .countdown-box { flex: 1; }
-}
-</style>
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 0.55rem 0.5rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: var(--primary); white-space: nowrap; }
+    .badge {
+      padding: 0.2rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; display: inline-block;
+    }
+    .b-green { background: var(--success-bg); color: var(--success); }
+    .b-yellow { background: var(--warn-bg); color: var(--warn); }
+    .b-red { background: var(--danger-bg); color: var(--danger); }
+    .progress-bg { background: #e2e8f0; border-radius: 999px; height: 8px; width: 100%; overflow: hidden; margin-top: 4px; }
+    .progress-fill { background: var(--accent); height: 100%; transition: width 0.3s; }
+  </style>
 </head>
 <body>
 
 <header>
-  <div class="brandrow">
-    <div class="brand">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-      WAVE//PLANNER <span class="muted">v2.0</span>
-    </div>
-    <span class="statuspill">
-      <span class="dot" id="storageDot"></span>
-      <span id="storageStatus">OFFLINE SYNC ACTIVE</span>
-    </span>
-  </div>
-  <h1 id="headerTitle">Engagement & Event Intelligence</h1>
-  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:6px;">
-    <p class="muted" style="margin:0;">Precision telemetry for payments, menu selection, guest counts & timeline</p>
-    <div style="display:flex; gap:8px;">
-      <button class="secondary" style="padding:6px 10px; min-height:36px; font-size:12px;" onclick="exportJSON()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        Export
-      </button>
-      <button class="secondary" style="padding:6px 10px; min-height:36px; font-size:12px;" onclick="$('importFile').click()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-        Import
-      </button>
-      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="handleImportFile(event)">
-    </div>
-  </div>
+  <h1>Budget & Financial Manager</h1>
+  <p>Powered by GitHub Pages + Excel (.xlsx) Database</p>
 </header>
 
-<main class="container">
+<div class="container">
+  <!-- GitHub Auth & Database Controls -->
+  <div class="conn-bar">
+    <input type="password" id="ghToken" placeholder="Paste Fine-Grained GitHub Token (PAT)" />
+    <button onclick="saveToken()">Save Token</button>
+    <button class="secondary" onclick="loadDatabase()">Refresh</button>
+    <button class="success-btn" onclick="downloadExcelCopy()">Download .xlsx</button>
+  </div>
 
-  <!-- Event Header Banner -->
-  <div class="banner">
-    <div>
-      <div class="eyebrow" id="eventSubtitle">OFFICIAL CELEBRATION</div>
-      <h2 style="font-size: 22px; margin: 4px 0;" id="eventCouple">Alex & Jordan's Engagement</h2>
-      <div class="tiny" id="eventVenue">📍 Grand Bay Palace & Gardens · Nov 20, 2026</div>
-    </div>
-    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-      <div class="countdown-grid">
-        <div class="countdown-box"><div class="num" id="cdDays">00</div><div class="lbl">Days</div></div>
-        <div class="countdown-box"><div class="num" id="cdHours">00</div><div class="lbl">Hrs</div></div>
-        <div class="countdown-box"><div class="num" id="cdMins">00</div><div class="lbl">Min</div></div>
-      </div>
-      <button onclick="openModal('editEventModal')" style="padding:8px 12px; font-size:12px;">⚙ Edit Info</button>
+  <div id="statusBanner">Connecting to repository...</div>
+
+  <!-- Navigation Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('dashTab', this)">Dashboard</button>
+    <button class="tab-btn" onclick="switchTab('salaryTab', this)">1. Salary & Savings</button>
+    <button class="tab-btn" onclick="switchTab('taskTab', this)">2. Task Budget</button>
+    <button class="tab-btn" onclick="switchTab('loanTab', this)">3. Loan Tracker</button>
+  </div>
+
+  <!-- TAB 0: DASHBOARD -->
+  <div id="dashTab" class="tab-panel active">
+    <div class="kpi-grid" id="dashKpis"></div>
+    <div class="card">
+      <h3>Quick Overview</h3>
+      <p style="font-size:0.9rem; color:var(--muted); margin:0;">
+        Every change you save updates <strong>budget_database.xlsx</strong> directly inside your GitHub repository.
+        Use <strong>Download .xlsx</strong> anytime to open the full multi-sheet Excel workbook on your phone or PC.
+      </p>
     </div>
   </div>
 
-  <!-- Primary Navigation Tabs -->
-  <nav class="tab-bar">
-    <button class="tab-btn active" onclick="switchTab('tab-overview', this)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-      Executive Overview
-    </button>
-    <button class="tab-btn" onclick="switchTab('tab-budget', this)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-      Budget & Payments
-    </button>
-    <button class="tab-btn" onclick="switchTab('tab-catering', this)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      Meal & Menu Selection
-    </button>
-    <button class="tab-btn" onclick="switchTab('tab-guests', this)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      Guests & Timeline
-    </button>
-  </nav>
+  <!-- TAB 1: SALARY & SAVINGS -->
+  <div id="salaryTab" class="tab-panel">
+    <div class="kpi-grid" id="salaryKpis"></div>
 
-  <!-- TAB 1: EXECUTIVE OVERVIEW -->
-  <div id="tab-overview" class="tab-content">
-    <div class="grid">
-      <!-- KPI 1 -->
-      <section class="card span3">
-        <div class="eyebrow">Target Budget</div>
-        <div class="value cyan" id="kpiTargetBudget">$0</div>
-        <div class="muted">Total allocated cap</div>
-        <div class="statrow"><span>Committed Est.</span><strong id="kpiCommittedEst">$0</strong></div>
-        <div class="statrow"><span>Surplus / Deficit</span><strong id="kpiVariance" class="green">$0</strong></div>
-      </section>
+    <div class="card">
+      <h3>Set Monthly Savings Goal</h3>
+      <div style="display:flex; gap:0.5rem; max-width:360px;">
+        <input type="number" id="savingsGoalInput" placeholder="Target Savings Amount" />
+        <button onclick="updateSavingsGoal()">Update Goal</button>
+      </div>
+    </div>
 
-      <!-- KPI 2 -->
-      <section class="card span3">
-        <div class="eyebrow">Amount Paid</div>
-        <div class="value green" id="kpiPaid">$0</div>
-        <div class="meter success"><span id="meterPaidProgress"></span></div>
-        <div class="statrow"><span>Remaining to Pay</span><strong id="kpiRemaining">$0</strong></div>
-        <div class="statrow"><span>Payment Progress</span><strong id="kpiPaidPercent">0%</strong></div>
-      </section>
+    <div class="card">
+      <h3>Add Income or Expense</h3>
+      <div class="form-grid">
+        <input type="date" id="salDate" />
+        <select id="salType">
+          <option value="Income">Income</option>
+          <option value="Expense">Expense</option>
+        </select>
+        <input type="text" id="salCategory" placeholder="Category (e.g. Salary, Rent)" />
+        <input type="number" id="salAmount" placeholder="Amount" />
+        <select id="salStatus">
+          <option value="Completed">Completed</option>
+          <option value="Pending">Pending</option>
+        </select>
+        <input type="text" id="salNotes" placeholder="Notes" />
+      </div>
+      <button style="margin-top:0.75rem;" onclick="addSalaryEntry()">+ Save Entry to Excel</button>
+    </div>
 
-      <!-- KPI 3 -->
-      <section class="card span3">
-        <div class="eyebrow">Checklist Completion</div>
-        <div class="value blue" id="kpiChecklistProgress">0%</div>
-        <div class="meter"><span id="meterChecklist"></span></div>
-        <div class="statrow"><span>Fully Paid Items</span><strong id="kpiPaidItemsCount">0 / 0</strong></div>
-        <div class="statrow"><span>Partial Items</span><strong id="kpiPartialCount">0</strong></div>
-      </section>
-
-      <!-- KPI 4 -->
-      <section class="card span3">
-        <div class="eyebrow">Catering & Guest Summary</div>
-        <div class="value yellow" id="kpiCateringTotal">$0</div>
-        <div class="muted">Total food & beverage budget</div>
-        <div class="statrow"><span>Expected Guests</span><strong id="kpiGuestCount">0</strong></div>
-        <div class="statrow"><span>Average Cost / Plate</span><strong id="kpiAvgCostPerGuest">$0</strong></div>
-      </section>
-
-      <!-- Chart 1: Payment Telemetry -->
-      <section class="card span7">
-        <h2>Visual Payment Allocation</h2>
-        <div style="position:relative; height:220px; width:100%;">
-          <canvas id="chartPaymentDonut" style="width:100%; height:100%;"></canvas>
-        </div>
-      </section>
-
-      <!-- Chart 2: Category Breakdown -->
-      <section class="card span5">
-        <h2>Category Spend Breakdown</h2>
-        <div style="position:relative; height:220px; width:100%;">
-          <canvas id="chartCategory" style="width:100%; height:100%;"></canvas>
-        </div>
-      </section>
-
-      <!-- Pending Payments Quick Action Widget -->
-      <section class="card span12">
-        <h2>
-          <span>🚨 Actionable Pending Payments & Next Tasks</span>
-          <span class="badge" id="badgePendingCount">0 Pending</span>
-        </h2>
-        <div id="overviewPendingList" class="grid" style="margin-top:12px;"></div>
-      </section>
+    <div class="card">
+      <h3>Income & Expense Ledger</h3>
+      <div class="table-wrap"><table id="salaryTable"></table></div>
     </div>
   </div>
 
-  <!-- TAB 2: BUDGET & PAYMENT CHECKLIST -->
-  <div id="tab-budget" class="tab-content" style="display:none;">
-    <div class="grid">
-      <section class="card span12">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px;">
-          <div>
-            <div class="eyebrow">Overall Financial Target</div>
-            <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
-              <h2 style="font-size:28px; margin:0;" id="budgetCurrentTarget">$25,000</h2>
-              <button class="secondary" style="padding:4px 10px; min-height:32px; font-size:12px;" onclick="promptSetTargetBudget()">Edit Target</button>
-            </div>
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <input type="text" id="budgetSearch" placeholder="Search line items..." oninput="renderBudgetTab()" style="width:180px;">
-            <select id="budgetFilterStatus" onchange="renderBudgetTab()" style="width:140px;">
-              <option value="ALL">All Statuses</option>
-              <option value="UNPAID">Unpaid Only</option>
-              <option value="PARTIAL">Partial Only</option>
-              <option value="PAID">Paid Only</option>
-            </select>
-            <button class="primary" onclick="openModal('addBudgetItemModal')">＋ Add Item</button>
-          </div>
-        </div>
-      </section>
+  <!-- TAB 2: TASK BUDGET -->
+  <div id="taskTab" class="tab-panel">
+    <div class="kpi-grid" id="taskKpis"></div>
 
-      <section class="card span12">
-        <div class="statrow" style="padding-bottom:12px; margin-bottom:14px;">
-          <span>Showing <strong id="budgetListCount" class="cyan">0</strong> items</span>
-          <span>Total Committed: <strong id="budgetTotalEst" class="yellow">$0</strong> | Paid: <strong id="budgetTotalPaid" class="green">$0</strong></span>
-        </div>
-        <div id="budgetItemList"></div>
-      </section>
+    <div class="card">
+      <h3>Plan New Task Budget</h3>
+      <div class="form-grid">
+        <input type="text" id="taskName" placeholder="Task Name (e.g. Home Repair)" />
+        <input type="date" id="taskDue" />
+        <input type="number" id="taskAlloc" placeholder="Allocated Budget" />
+        <input type="number" id="taskSpent" placeholder="Initial Spent (0 if new)" value="0" />
+        <input type="text" id="taskNotes" placeholder="Task Plan / Notes" />
+      </div>
+      <button style="margin-top:0.75rem;" onclick="addTaskEntry()">+ Add Task Budget</button>
+    </div>
+
+    <div class="card">
+      <h3>Task Plans (Log Partial or Full Expenses)</h3>
+      <div class="table-wrap"><table id="taskTable"></table></div>
     </div>
   </div>
 
-  <!-- TAB 3: MEAL SELECTION & CATERING PLANNER -->
-  <div id="tab-catering" class="tab-content" style="display:none;">
-    <div class="grid">
-      <!-- Catering Header Metric Card -->
-      <section class="card span12">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px;">
-          <div>
-            <div class="eyebrow">Catering & Menu Intelligence</div>
-            <div class="value yellow" id="mealGrandTotal">$0</div>
-            <div class="tiny" id="mealSubDetails">0 Dish packages across 0 total guests</div>
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-            <button class="secondary" onclick="syncMealToBudgetChecklist()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-              Sync Total to Budget Tab
-            </button>
-            <button class="primary" onclick="openModal('addMealModal')">＋ Add Dish / Package</button>
-          </div>
-        </div>
-      </section>
+  <!-- TAB 3: LOAN TRACKER -->
+  <div id="loanTab" class="tab-panel">
+    <div class="kpi-grid" id="loanKpis"></div>
 
-      <section class="card span12">
-        <h2>Menu Options & Course Selections</h2>
-        <div id="mealList"></div>
-      </section>
+    <div class="card">
+      <h3>Add New Loan</h3>
+      <div class="form-grid">
+        <input type="text" id="loanName" placeholder="Loan / Lender Name" />
+        <input type="number" id="loanTotal" placeholder="Total Loan Amount" />
+        <input type="number" id="loanInstAmt" placeholder="Installment Amount" />
+        <input type="number" id="loanInstCount" placeholder="No. of Installments" />
+        <input type="date" id="loanNextDue" />
+        <input type="text" id="loanComments" placeholder="Initial Comment" />
+      </div>
+      <button style="margin-top:0.75rem;" onclick="addLoanEntry()">+ Add Loan</button>
     </div>
-  </div>
 
-  <!-- TAB 4: GUESTS & TIMELINE (SOLUTION ARCHITECT VALUE-ADD) -->
-  <div id="tab-guests" class="tab-content" style="display:none;">
-    <div class="grid">
-      <!-- Guest List Section -->
-      <section class="card span7">
-        <div class="row" style="margin-bottom:12px;">
-          <h2>Guest RSVP Tracker</h2>
-          <button class="primary" style="padding:6px 12px; font-size:12px;" onclick="openModal('addGuestModal')">＋ Add Guest</button>
-        </div>
-        <div class="statrow">
-          <span>Total Attending: <strong id="guestAttendingCount" class="green">0</strong></span>
-          <span>Pending: <strong id="guestPendingCount" class="yellow">0</strong></span>
-          <span>Declined: <strong id="guestDeclinedCount" class="red">0</strong></span>
-        </div>
-        <div id="guestList" style="margin-top:12px;"></div>
-      </section>
-
-      <!-- Day-of Timeline Section -->
-      <section class="card span5">
-        <div class="row" style="margin-bottom:12px;">
-          <h2>Day-of Run of Show</h2>
-          <button class="secondary" style="padding:6px 12px; font-size:12px;" onclick="openModal('addTimelineModal')">＋ Event</button>
-        </div>
-        <div class="tiny" style="margin-bottom:10px;">Chronological timeline for ceremony, toasts & dinner</div>
-        <div id="timelineList"></div>
-      </section>
-    </div>
-  </div>
-
-  <!-- DATA & UTILITY ACTIONS FOOTER CARD -->
-  <div class="grid" style="margin-top:20px;">
-    <section class="card span12" style="background:#0a101d;">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
-        <div>
-          <div class="eyebrow">Data Management & Backup</div>
-          <div class="tiny">All data is stored directly in your iPhone Safari local storage. Export to transfer to another device.</div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button onclick="loadDemoData()" class="secondary" style="font-size:12px;">Load Sample Demo Data</button>
-          <button onclick="confirmResetData()" class="danger" style="font-size:12px;">Reset All Data</button>
-        </div>
-      </div>
-    </section>
-  </div>
-
-</main>
-
-<!-- MODALS -->
-
-<!-- Edit Event Info Modal -->
-<div class="modal-overlay" id="editEventModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h2>⚙ Edit Event Details</h2>
-      <button class="icon-btn" onclick="closeModal('editEventModal')">✕</button>
-    </div>
-    <div style="display:grid; gap:12px;">
-      <div>
-        <label>Couple / Event Title</label>
-        <input type="text" id="inputEventCouple">
-      </div>
-      <div>
-        <label>Subtitle / Tagline</label>
-        <input type="text" id="inputEventSubtitle">
-      </div>
-      <div>
-        <label>Event Date & Time</label>
-        <input type="datetime-local" id="inputEventDate">
-      </div>
-      <div>
-        <label>Venue Location</label>
-        <input type="text" id="inputEventVenue">
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button onclick="closeModal('editEventModal')">Cancel</button>
-        <button class="primary" onclick="saveEventDetails()">Save Details</button>
-      </div>
+    <div class="card">
+      <h3>Active & Settled Loans</h3>
+      <div class="table-wrap"><table id="loanTable"></table></div>
     </div>
   </div>
 </div>
-
-<!-- Add/Edit Budget Item Modal -->
-<div class="modal-overlay" id="addBudgetItemModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h2 id="budgetItemModalTitle">Add Budget Line Item</h2>
-      <button class="icon-btn" onclick="closeModal('addBudgetItemModal')">✕</button>
-    </div>
-    <input type="hidden" id="budgetItemEditId">
-    <div style="display:grid; gap:12px;">
-      <div>
-        <label>Item Name / Title</label>
-        <input type="text" id="inputBudgetTitle" placeholder="e.g., Venue Deposit, Hotel Suite">
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-        <div>
-          <label>Category</label>
-          <select id="inputBudgetCategory">
-            <option value="Venue & Hotel">Venue & Hotel</option>
-            <option value="Catering & Bar">Catering & Bar</option>
-            <option value="Photography & Video">Photography & Video</option>
-            <option value="Attire & Rings">Attire & Rings</option>
-            <option value="Decor & Flowers">Decor & Flowers</option>
-            <option value="Music & Entertainment">Music & Entertainment</option>
-            <option value="Invitations & Favors">Invitations & Favors</option>
-            <option value="Misc / Emergency">Misc / Emergency</option>
-          </select>
-        </div>
-        <div>
-          <label>Due Date</label>
-          <input type="date" id="inputBudgetDueDate">
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-        <div>
-          <label>Total Estimated Cost ($)</label>
-          <input type="number" id="inputBudgetEstCost" placeholder="3000" step="0.01">
-        </div>
-        <div>
-          <label>Amount Paid So Far ($)</label>
-          <input type="number" id="inputBudgetAmountPaid" placeholder="1500" step="0.01">
-        </div>
-      </div>
-      <div>
-        <label>Notes / Vendor Contact Details</label>
-        <textarea id="inputBudgetNotes" rows="2" placeholder="50% deposit paid upon booking..."></textarea>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button onclick="closeModal('addBudgetItemModal')">Cancel</button>
-        <button class="primary" onclick="saveBudgetItem()">Save Line Item</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Add/Edit Meal Item Modal -->
-<div class="modal-overlay" id="addMealModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h2 id="mealModalTitle">Add Menu Package / Dish</h2>
-      <button class="icon-btn" onclick="closeModal('addMealModal')">✕</button>
-    </div>
-    <input type="hidden" id="mealEditId">
-    <div style="display:grid; gap:12px;">
-      <div>
-        <label>Dish / Menu Package Name</label>
-        <input type="text" id="inputMealName" placeholder="e.g. Grilled Salmon & Ribeye Buffet">
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-        <div>
-          <label>Course Category</label>
-          <select id="inputMealCourse">
-            <option value="Welcome Drinks">Welcome Drinks</option>
-            <option value="Appetizers / Canapés">Appetizers / Canapés</option>
-            <option value="Main Course">Main Course</option>
-            <option value="Desserts & Cake">Desserts & Cake</option>
-            <option value="Beverages & Bar">Beverages & Bar</option>
-            <option value="Late Night Snack">Late Night Snack</option>
-          </select>
-        </div>
-        <div>
-          <label>Tasting Status</label>
-          <select id="inputMealStatus">
-            <option value="Proposed">Proposed</option>
-            <option value="Tasted">Tasted</option>
-            <option value="Approved">Approved</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-        <div>
-          <label>Price per Plate / Unit ($)</label>
-          <input type="number" id="inputMealPrice" placeholder="45" step="0.01">
-        </div>
-        <div>
-          <label>Guest Count / Units</label>
-          <input type="number" id="inputMealCount" placeholder="80">
-        </div>
-      </div>
-      <div>
-        <label>Dietary Labels</label>
-        <input type="text" id="inputMealDietary" placeholder="e.g. Vegetarian, Gluten-Free options available">
-      </div>
-      <div>
-        <label>Notes</label>
-        <textarea id="inputMealNotes" rows="2" placeholder="Caterer agreement includes staff service..."></textarea>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button onclick="closeModal('addMealModal')">Cancel</button>
-        <button class="primary" onclick="saveMealItem()">Save Menu Item</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Add Guest Modal -->
-<div class="modal-overlay" id="addGuestModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h2>Add Guest RSVP</h2>
-      <button class="icon-btn" onclick="closeModal('addGuestModal')">✕</button>
-    </div>
-    <div style="display:grid; gap:12px;">
-      <div>
-        <label>Guest Full Name</label>
-        <input type="text" id="inputGuestName" placeholder="e.g., Sarah Jenkins">
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-        <div>
-          <label>Affiliation Side</label>
-          <select id="inputGuestSide">
-            <option value="Bride Side">Bride Side</option>
-            <option value="Groom Side">Groom Side</option>
-            <option value="Mutual Friends">Mutual Friends</option>
-            <option value="VIP / Family">VIP / Family</option>
-          </select>
-        </div>
-        <div>
-          <label>RSVP Status</label>
-          <select id="inputGuestRSVP">
-            <option value="Attending">Attending</option>
-            <option value="Pending">Pending</option>
-            <option value="Declined">Declined</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-        <div>
-          <label>Plus-Ones Count</label>
-          <input type="number" id="inputGuestPlusOne" value="0" min="0">
-        </div>
-        <div>
-          <label>Dietary Requirement</label>
-          <input type="text" id="inputGuestDiet" placeholder="e.g. Vegan, Halal">
-        </div>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button onclick="closeModal('addGuestModal')">Cancel</button>
-        <button class="primary" onclick="saveGuestItem()">Add Guest</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Add Timeline Modal -->
-<div class="modal-overlay" id="addTimelineModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h2>Add Timeline Event</h2>
-      <button class="icon-btn" onclick="closeModal('addTimelineModal')">✕</button>
-    </div>
-    <div style="display:grid; gap:12px;">
-      <div style="display:grid; grid-template-columns: 1fr 2fr; gap:10px;">
-        <div>
-          <label>Time</label>
-          <input type="text" id="inputTimeTime" placeholder="18:30">
-        </div>
-        <div>
-          <label>Event Name</label>
-          <input type="text" id="inputTimeTitle" placeholder="e.g. Ring Exchange & Toast">
-        </div>
-      </div>
-      <div>
-        <label>Responsible Person / Vendor</label>
-        <input type="text" id="inputTimeOwner" placeholder="e.g. Maid of Honor / DJ">
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button onclick="closeModal('addTimelineModal')">Cancel</button>
-        <button class="primary" onclick="saveTimelineItem()">Add Event</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Import Backup Confirmation Modal -->
-<div class="modal-overlay" id="importModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h2>📥 Confirm Data Restoration</h2>
-      <button class="icon-btn" onclick="closeModal('importModal')">✕</button>
-    </div>
-    <div id="importPreviewText" style="margin-bottom:16px; font-size:13px; line-height:1.6;" class="muted"></div>
-    <div style="display:flex; justify-content:flex-end; gap:8px;">
-      <button onclick="closeModal('importModal')">Cancel</button>
-      <button class="primary" onclick="executeImportData()">Replace & Hydrate State</button>
-    </div>
-  </div>
-</div>
-
-<!-- Custom Toast Container -->
-<div class="toast-container" id="toastContainer"></div>
 
 <script>
-(() => {
-"use strict";
+  // Auto-detect GitHub Owner & Repo from GitHub Pages URL (username.github.io/repo)
+  const hostParts = window.location.hostname.split(".");
+  const pathParts = window.location.pathname.split("/").filter(Boolean);
+  const OWNER = hostParts[0] || "YOUR_USERNAME";
+  const REPO = pathParts[0] || "YOUR_REPO";
+  const FILE_PATH = "budget_database.xlsx";
+  const API_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}`;
 
-const STORAGE_KEY = "WAVE_PLANNER_DATA_V2";
-
-const $ = id => document.getElementById(id);
-
-// App State Architecture
-let state = {
-  eventDetails: {
-    couple: "Alex & Jordan's Engagement",
-    subtitle: "OFFICIAL CELEBRATION",
-    date: "2026-11-20T18:00",
-    venue: "Grand Bay Palace & Gardens"
-  },
-  budget: {
-    targetBudget: 25000,
-    items: []
-  },
-  meals: {
-    items: []
-  },
-  guests: [],
-  timeline: [],
-  pendingImportData: null
-};
-
-// Default Demo Dataset
-const defaultDemoData = {
-  eventDetails: {
-    couple: "Alex & Jordan's Engagement",
-    subtitle: "OFFICIAL CELEBRATION",
-    date: "2026-11-20T18:00",
-    venue: "Grand Bay Palace & Gardens"
-  },
-  budget: {
-    targetBudget: 25000,
-    items: [
-      { id: "b1", title: "Palace Garden Venue Booking", category: "Venue & Hotel", estCost: 6500, paidAmount: 3250, dueDate: "2026-09-01", notes: "50% deposit paid. Remaining due 1 week before." },
-      { id: "b2", title: "Full Catering & Open Bar Package", category: "Catering & Bar", estCost: 5200, paidAmount: 1500, dueDate: "2026-10-15", notes: "Covers 80 guests + welcome drinks." },
-      { id: "b3", title: "Lead Photographer & Videographer", category: "Photography & Video", estCost: 3500, paidAmount: 3500, dueDate: "2026-08-10", notes: "Fully paid. Includes drone shots." },
-      { id: "b4", title: "Custom Engagement Rings", category: "Attire & Rings", estCost: 4200, paidAmount: 4200, dueDate: "2026-07-20", notes: "Picked up from jeweler." },
-      { id: "b5", title: "Floral Arches & Stage Decor", category: "Decor & Flowers", estCost: 2800, paidAmount: 1000, dueDate: "2026-11-01", notes: "White roses & eucalyptus theme." },
-      { id: "b6", title: "Acoustic Band & DJ Services", category: "Music & Entertainment", estCost: 1800, paidAmount: 500, dueDate: "2026-10-30", notes: "Includes sound equipment." }
-    ]
-  },
-  meals: {
-    items: [
-      { id: "m1", name: "Artisanal Cheese & Charcuterie Canapés", course: "Appetizers / Canapés", price: 12, count: 80, status: "Approved", dietary: "Gluten-Free Available", notes: "Served during welcome drinks." },
-      { id: "m2", name: "Filet Mignon & Herb Butter Salmon Duo", course: "Main Course", price: 45, count: 80, status: "Approved", dietary: "Halal & Non-Veg", notes: "Plated dinner service." },
-      { id: "m3", name: "Three-Tiered Vanilla Bean & Raspberry Cake", course: "Desserts & Cake", price: 8, count: 80, status: "Tasted", dietary: "Contains Dairy", notes: "Includes cake cutting service." },
-      { id: "m4", name: "Signature Cocktail & Champagne Toast", course: "Beverages & Bar", price: 15, count: 80, status: "Approved", dietary: "Alcoholic / Mocktail option", notes: "Open bar for 4 hours." }
-    ]
-  },
-  guests: [
-    { id: "g1", name: "Marcus Vance", side: "Bride Side", rsvp: "Attending", plusOne: 1, diet: "None" },
-    { id: "g2", name: "Elena Rostova", side: "Groom Side", rsvp: "Attending", plusOne: 0, diet: "Vegetarian" },
-    { id: "g3", name: "David Kim", side: "Mutual Friends", rsvp: "Pending", plusOne: 1, diet: "Gluten-Free" },
-    { id: "g4", name: "Sophia Martinez", side: "VIP / Family", rsvp: "Attending", plusOne: 2, diet: "Halal" }
-  ],
-  timeline: [
-    { id: "t1", time: "17:30", title: "Guest Arrival & Welcome Mocktails", owner: "Venue Hostesses", completed: true },
-    { id: "t2", time: "18:15", title: "Couple Entrance & Ring Exchange", owner: "Event Coordinator", completed: false },
-    { id: "t3", time: "19:00", title: "Plated Dinner Service & Champagne Toasts", owner: "Catering Manager", completed: false },
-    { id: "t4", time: "20:30", title: "First Dance & Cake Cutting Ceremony", owner: "DJ & Photographer", completed: false }
-  ]
-};
-
-// Utilities & Formatting
-const fmt = num => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(num || 0);
-
-function showToast(message, type = "info") {
-  const container = $("toastContainer");
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  if (type === "danger") toast.style.borderColor = "var(--red)";
-  if (type === "success") toast.style.borderColor = "var(--green)";
-  toast.textContent = message;
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transform = "translateY(-10px)";
-    setTimeout(() => toast.remove(), 300);
-  }, 2800);
-}
-
-// State Persistence
-function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    $("storageDot").className = "dot";
-    $("storageStatus").textContent = "OFFLINE SYNC ACTIVE";
-  } catch (e) {
-    console.error("Save error", e);
-    $("storageDot").className = "dot yellow";
-    $("storageStatus").textContent = "SYNC WARNING";
-  }
-}
-
-function loadState() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (raw) {
-    try {
-      state = JSON.parse(raw);
-    } catch (e) {
-      console.error("Failed to parse storage, loading defaults", e);
-      state = JSON.parse(JSON.stringify(defaultDemoData));
-    }
-  } else {
-    state = JSON.parse(JSON.stringify(defaultDemoData));
-  }
-}
-
-// Global Tab Navigation
-window.switchTab = (tabId, btn) => {
-  document.querySelectorAll(".tab-content").forEach(el => el.style.display = "none");
-  document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
-  $(tabId).style.display = "block";
-  if (btn) btn.classList.add("active");
-  render();
-};
-
-// Countdown Timer Engine
-function updateCountdown() {
-  if (!state.eventDetails?.date) return;
-  const target = new Date(state.eventDetails.date).getTime();
-  const now = new Date().getTime();
-  const diff = Math.max(0, target - now);
-
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-
-  $("cdDays").textContent = String(days).padStart(2, '0');
-  $("cdHours").textContent = String(hours).padStart(2, '0');
-  $("cdMins").textContent = String(mins).padStart(2, '0');
-}
-
-// Modal Handlers
-window.openModal = (id) => {
-  if (id === 'editEventModal') {
-    $("inputEventCouple").value = state.eventDetails.couple || "";
-    $("inputEventSubtitle").value = state.eventDetails.subtitle || "";
-    $("inputEventDate").value = state.eventDetails.date || "";
-    $("inputEventVenue").value = state.eventDetails.venue || "";
-  }
-  $(id).classList.add("open");
-};
-
-window.closeModal = (id) => {
-  $(id).classList.remove("open");
-};
-
-// Event Details Handlers
-window.saveEventDetails = () => {
-  state.eventDetails.couple = $("inputEventCouple").value.trim() || "Alex & Jordan";
-  state.eventDetails.subtitle = $("inputEventSubtitle").value.trim() || "CELEBRATION";
-  state.eventDetails.date = $("inputEventDate").value;
-  state.eventDetails.venue = $("inputEventVenue").value.trim() || "TBD";
-  saveState();
-  closeModal('editEventModal');
-  render();
-  showToast("Event details updated!", "success");
-};
-
-// Target Budget Handler
-window.promptSetTargetBudget = () => {
-  const current = state.budget.targetBudget;
-  const input = prompt("Set total overall target budget ($):", current);
-  if (input !== null) {
-    const parsed = parseFloat(input);
-    if (!isNaN(parsed) && parsed >= 0) {
-      state.budget.targetBudget = parsed;
-      saveState();
-      render();
-      showToast("Target budget updated!", "success");
-    }
-  }
-};
-
-// Budget Operations
-window.saveBudgetItem = () => {
-  const editId = $("budgetItemEditId").value;
-  const title = $("inputBudgetTitle").value.trim();
-  const category = $("inputBudgetCategory").value;
-  const estCost = parseFloat($("inputBudgetEstCost").value) || 0;
-  const paidAmount = parseFloat($("inputBudgetAmountPaid").value) || 0;
-  const dueDate = $("inputBudgetDueDate").value;
-  const notes = $("inputBudgetNotes").value.trim();
-
-  if (!title) {
-    showToast("Please enter an item title", "danger");
-    return;
-  }
-
-  if (editId) {
-    const idx = state.budget.items.findIndex(i => i.id === editId);
-    if (idx !== -1) {
-      state.budget.items[idx] = { id: editId, title, category, estCost, paidAmount, dueDate, notes };
-    }
-  } else {
-    state.budget.items.push({
-      id: "b_" + Date.now(),
-      title, category, estCost, paidAmount, dueDate, notes
-    });
-  }
-
-  saveState();
-  closeModal('addBudgetItemModal');
-  render();
-  showToast(editId ? "Line item updated" : "Line item added", "success");
-};
-
-window.quickAdjustPayment = (id, percent) => {
-  const item = state.budget.items.find(i => i.id === id);
-  if (!item) return;
-  if (percent === 100) {
-    item.paidAmount = item.estCost;
-  } else if (percent === 50) {
-    item.paidAmount = Math.round(item.estCost * 0.5);
-  }
-  saveState();
-  render();
-  showToast(`Updated payment for ${item.title}`);
-};
-
-window.deleteBudgetItem = (id) => {
-  state.budget.items = state.budget.items.filter(i => i.id !== id);
-  saveState();
-  render();
-  showToast("Item deleted", "danger");
-};
-
-window.editBudgetItem = (id) => {
-  const item = state.budget.items.find(i => i.id === id);
-  if (!item) return;
-  $("budgetItemModalTitle").textContent = "Edit Budget Line Item";
-  $("budgetItemEditId").value = item.id;
-  $("inputBudgetTitle").value = item.title;
-  $("inputBudgetCategory").value = item.category;
-  $("inputBudgetEstCost").value = item.estCost;
-  $("inputBudgetAmountPaid").value = item.paidAmount;
-  $("inputBudgetDueDate").value = item.dueDate || "";
-  $("inputBudgetNotes").value = item.notes || "";
-  openModal('addBudgetItemModal');
-};
-
-// Meal Operations
-window.saveMealItem = () => {
-  const editId = $("mealEditId").value;
-  const name = $("inputMealName").value.trim();
-  const course = $("inputMealCourse").value;
-  const status = $("inputMealStatus").value;
-  const price = parseFloat($("inputMealPrice").value) || 0;
-  const count = parseInt($("inputMealCount").value, 10) || 0;
-  const dietary = $("inputMealDietary").value.trim();
-  const notes = $("inputMealNotes").value.trim();
-
-  if (!name) {
-    showToast("Please enter a dish or package name", "danger");
-    return;
-  }
-
-  if (editId) {
-    const idx = state.meals.items.findIndex(i => i.id === editId);
-    if (idx !== -1) {
-      state.meals.items[idx] = { id: editId, name, course, status, price, count, dietary, notes };
-    }
-  } else {
-    state.meals.items.push({
-      id: "m_" + Date.now(),
-      name, course, status, price, count, dietary, notes
-    });
-  }
-
-  saveState();
-  closeModal('addMealModal');
-  render();
-  showToast(editId ? "Menu item updated" : "Menu item added", "success");
-};
-
-window.deleteMealItem = (id) => {
-  state.meals.items = state.meals.items.filter(i => i.id !== id);
-  saveState();
-  render();
-  showToast("Menu package deleted");
-};
-
-window.syncMealToBudgetChecklist = () => {
-  const totalMealCost = state.meals.items.reduce((sum, item) => sum + (item.price * item.count), 0);
-  let cateringItem = state.budget.items.find(i => i.category === "Catering & Bar" || i.title.toLowerCase().includes("catering"));
-
-  if (cateringItem) {
-    cateringItem.estCost = totalMealCost;
-    showToast(`Synced Catering total (${fmt(totalMealCost)}) to budget!`, "success");
-  } else {
-    state.budget.items.push({
-      id: "b_" + Date.now(),
-      title: "Catering & Menu Package (Synced)",
-      category: "Catering & Bar",
-      estCost: totalMealCost,
-      paidAmount: 0,
-      dueDate: state.eventDetails.date ? state.eventDetails.date.split("T")[0] : "",
-      notes: "Auto-synced from Meal Selection tab"
-    });
-    showToast(`Created new Catering budget item (${fmt(totalMealCost)})`, "success");
-  }
-
-  saveState();
-  render();
-};
-
-// Guest & Timeline Operations
-window.saveGuestItem = () => {
-  const name = $("inputGuestName").value.trim();
-  const side = $("inputGuestSide").value;
-  const rsvp = $("inputGuestRSVP").value;
-  const plusOne = parseInt($("inputGuestPlusOne").value, 10) || 0;
-  const diet = $("inputGuestDiet").value.trim();
-
-  if (!name) {
-    showToast("Please enter guest name", "danger");
-    return;
-  }
-
-  state.guests.push({ id: "g_" + Date.now(), name, side, rsvp, plusOne, diet });
-  saveState();
-  closeModal('addGuestModal');
-  render();
-  showToast("Guest added to RSVP list");
-};
-
-window.deleteGuest = (id) => {
-  state.guests = state.guests.filter(g => g.id !== id);
-  saveState();
-  render();
-};
-
-window.saveTimelineItem = () => {
-  const time = $("inputTimeTime").value.trim();
-  const title = $("inputTimeTitle").value.trim();
-  const owner = $("inputTimeOwner").value.trim();
-
-  if (!title) {
-    showToast("Please enter an event title", "danger");
-    return;
-  }
-
-  state.timeline.push({ id: "t_" + Date.now(), time: time || "12:00", title, owner, completed: false });
-  state.timeline.sort((a,b) => a.time.localeCompare(b.time));
-  saveState();
-  closeModal('addTimelineModal');
-  render();
-};
-
-window.toggleTimelineCompleted = (id) => {
-  const item = state.timeline.find(t => t.id === id);
-  if (item) {
-    item.completed = !item.completed;
-    saveState();
-    render();
-  }
-};
-
-window.deleteTimelineItem = (id) => {
-  state.timeline = state.timeline.filter(t => t.id !== id);
-  saveState();
-  render();
-};
-
-// Import & Export Architecture
-window.exportJSON = () => {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
-  const dlAnchorElem = document.createElement('a');
-  dlAnchorElem.setAttribute("href", dataStr);
-  dlAnchorElem.setAttribute("download", `wave-planner-backup-${Date.now()}.json`);
-  document.body.appendChild(dlAnchorElem);
-  dlAnchorElem.click();
-  dlAnchorElem.remove();
-  showToast("Exported app data JSON!", "success");
-};
-
-window.handleImportFile = (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const parsed = JSON.parse(e.target.result);
-      if (!parsed.budget || !parsed.meals) {
-        throw new Error("Invalid schema");
-      }
-      state.pendingImportData = parsed;
-      const budgetItemsCount = parsed.budget?.items?.length || 0;
-      const mealItemsCount = parsed.meals?.items?.length || 0;
-      const guestCount = parsed.guests?.length || 0;
-
-      $("importPreviewText").innerHTML = `
-        Ready to restore telemetry backup data:<br>
-        • Event: <strong>${parsed.eventDetails?.couple || "Event"}</strong><br>
-        • Budget Items: <strong>${budgetItemsCount}</strong><br>
-        • Menu Packages: <strong>${mealItemsCount}</strong><br>
-        • Guest Records: <strong>${guestCount}</strong><br><br>
-        <span class="red">Warning: This will overwrite your existing local state.</span>
-      `;
-      openModal('importModal');
-    } catch (err) {
-      showToast("Invalid JSON backup file", "danger");
-    }
+  let fileSha = null;
+  let db = {
+    savingsGoal: 50000,
+    salary: [],
+    tasks: [],
+    loans: []
   };
-  reader.readAsText(file);
-  event.target.value = "";
-};
 
-window.executeImportData = () => {
-  if (state.pendingImportData) {
-    state = state.pendingImportData;
-    state.pendingImportData = null;
-    saveState();
-    closeModal('importModal');
-    render();
-    showToast("Data restored successfully!", "success");
-  }
-};
+  // Init defaults
+  document.getElementById("ghToken").value = localStorage.getItem("gh_budget_pat") || "";
+  document.getElementById("salDate").valueAsDate = new Date();
+  document.getElementById("taskDue").valueAsDate = new Date();
+  document.getElementById("loanNextDue").valueAsDate = new Date();
 
-window.loadDemoData = () => {
-  state = JSON.parse(JSON.stringify(defaultDemoData));
-  saveState();
-  render();
-  showToast("Sample demo data loaded!", "info");
-};
-
-window.confirmResetData = () => {
-  if (prompt("Type 'RESET' to clear all app data:") === "RESET") {
-    state = {
-      eventDetails: { couple: "New Celebration", subtitle: "PLANNER", date: "", venue: "" },
-      budget: { targetBudget: 10000, items: [] },
-      meals: { items: [] },
-      guests: [],
-      timeline: []
-    };
-    saveState();
-    render();
-    showToast("All data cleared", "danger");
-  }
-};
-
-// Canvas Drawing Analytics (Pure Vanilla JS Canvas)
-function renderDonutChart() {
-  const canvas = $("chartPaymentDonut");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * 2;
-  canvas.height = rect.height * 2;
-  ctx.scale(2, 2);
-
-  const w = rect.width, h = rect.height;
-  ctx.clearRect(0, 0, w, h);
-
-  let totalEst = 0, totalPaid = 0;
-  state.budget.items.forEach(i => { totalEst += i.estCost; totalPaid += i.paidAmount; });
-  const remaining = Math.max(0, totalEst - totalPaid);
-
-  const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2.6;
-  const segments = [
-    { value: totalPaid, color: "#61f6a6", label: "Paid" },
-    { value: remaining, color: "#ff637e", label: "Remaining" }
-  ];
-
-  const total = totalPaid + remaining || 1;
-  let startAngle = -Math.PI / 2;
-
-  segments.forEach(seg => {
-    const sliceAngle = (seg.value / total) * 2 * Math.PI;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, startAngle, startAngle + sliceAngle);
-    ctx.arc(cx, cy, r * 0.62, startAngle + sliceAngle, startAngle, true);
-    ctx.closePath();
-    ctx.fillStyle = seg.color;
-    ctx.fill();
-    startAngle += sliceAngle;
-  });
-
-  // Inner text
-  ctx.fillStyle = "#eaf1ff";
-  ctx.font = "bold 16px system-ui";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(fmt(totalPaid), cx, cy - 8);
-  ctx.fillStyle = "#8999b6";
-  ctx.font = "11px system-ui";
-  ctx.fillText("of " + fmt(totalEst), cx, cy + 12);
-}
-
-function renderCategoryChart() {
-  const canvas = $("chartCategory");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * 2;
-  canvas.height = rect.height * 2;
-  ctx.scale(2, 2);
-
-  const w = rect.width, h = rect.height;
-  ctx.clearRect(0, 0, w, h);
-
-  const categories = {};
-  state.budget.items.forEach(i => {
-    categories[i.category] = (categories[i.category] || 0) + i.estCost;
-  });
-
-  const keys = Object.keys(categories);
-  if (!keys.length) {
-    ctx.fillStyle = "#8999b6";
-    ctx.font = "12px system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText("No budget items added", w / 2, h / 2);
-    return;
+  function setStatus(msg, isError = false) {
+    const el = document.getElementById("statusBanner");
+    el.textContent = msg;
+    el.style.background = isError ? "#fee2e2" : "#e2e8f0";
+    el.style.color = isError ? "#991b1b" : "#1e293b";
   }
 
-  const maxVal = Math.max(...Object.values(categories), 1);
-  const barHeight = 18;
-  const gap = 12;
-  let y = 10;
+  function saveToken() {
+    const val = document.getElementById("ghToken").value.trim();
+    localStorage.setItem("gh_budget_pat", val);
+    setStatus("Token saved locally in your browser.");
+    loadDatabase();
+  }
 
-  keys.forEach((cat, idx) => {
-    const val = categories[cat];
-    const barW = (val / maxVal) * (w - 120);
+  function switchTab(tabId, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    btn.classList.add("active");
+  }
 
-    ctx.fillStyle = "#8999b6";
-    ctx.font = "11px system-ui";
-    ctx.textAlign = "left";
-    ctx.fillText(cat.length > 15 ? cat.substring(0, 14) + "…" : cat, 0, y + 13);
+  function fmt(num) {
+    return Number(num || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
 
-    ctx.fillStyle = "#253149";
-    ctx.beginPath();
-    ctx.roundRect(110, y, w - 120, barHeight, 4);
-    ctx.fill();
+  // Build clean multi-sheet XLSX workbook from current state
+  function buildWorkbook() {
+    const wb = XLSX.utils.book_new();
 
-    ctx.fillStyle = idx % 2 === 0 ? "#43f5df" : "#729bff";
-    ctx.beginPath();
-    ctx.roundRect(110, y, Math.max(4, barW), barHeight, 4);
-    ctx.fill();
+    // 1. Salary_Budget sheet
+    const salAoA = [
+      ["BUDGET & SALARY TRACKER"],
+      [],
+      ["Savings_Goal", db.savingsGoal],
+      [],
+      ["ID", "Date", "Type", "Category", "Amount", "Payment_Status", "Notes"],
+      ...db.salary.map(r => [r.ID, r.Date, r.Type, r.Category, Number(r.Amount), r.Payment_Status, r.Notes])
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(salAoA), "Salary_Budget");
 
-    y += barHeight + gap;
-  });
-}
+    // 2. Task_Budget sheet
+    const taskAoA = [
+      ["TASK PLANNING BUDGET"],
+      [],
+      [],
+      [],
+      ["Task_ID", "Task_Name", "Due_Date", "Allocated_Budget", "Actual_Spent", "Remaining_Budget", "Completion_Status", "Notes"],
+      ...db.tasks.map(t => {
+        const rem = Number(t.Allocated_Budget) - Number(t.Actual_Spent);
+        return [t.Task_ID, t.Task_Name, t.Due_Date, Number(t.Allocated_Budget), Number(t.Actual_Spent), rem, t.Completion_Status, t.Notes];
+      })
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(taskAoA), "Task_Budget");
 
-// Master Render Engine
-function render() {
-  // Update Header Banner & Countdown
-  $("eventCouple").textContent = state.eventDetails.couple || "Alex & Jordan";
-  $("eventSubtitle").textContent = state.eventDetails.subtitle || "OFFICIAL CELEBRATION";
-  $("eventVenue").textContent = `📍 ${state.eventDetails.venue || 'Venue TBD'} · ${state.eventDetails.date ? new Date(state.eventDetails.date).toLocaleDateString() : ''}`;
-  updateCountdown();
+    // 3. Loan_Tracker sheet
+    const loanAoA = [
+      ["LOAN & INSTALLMENT TRACKER"],
+      [],
+      [],
+      [],
+      ["Loan_ID", "Lender_Or_Loan_Name", "Total_Loan_Amount", "Installment_Amount", "Total_Installments", "Amount_Paid", "Remaining_Balance", "Next_Due_Date", "Status", "Settlement_Date", "Comments"],
+      ...db.loans.map(l => {
+        const rem = Math.max(0, Number(l.Total_Loan_Amount) - Number(l.Amount_Paid));
+        return [l.Loan_ID, l.Lender_Or_Loan_Name, Number(l.Total_Loan_Amount), Number(l.Installment_Amount), Number(l.Total_Installments), Number(l.Amount_Paid), rem, l.Next_Due_Date, l.Status, l.Settlement_Date, l.Comments];
+      })
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(loanAoA), "Loan_Tracker");
 
-  // Compute Totals
-  let totalEst = 0, totalPaid = 0, paidItems = 0, partialItems = 0;
-  state.budget.items.forEach(item => {
-    totalEst += item.estCost;
-    totalPaid += item.paidAmount;
-    if (item.paidAmount >= item.estCost && item.estCost > 0) paidItems++;
-    else if (item.paidAmount > 0) partialItems++;
-  });
+    return wb;
+  }
 
-  const targetBudget = state.budget.targetBudget || 0;
-  const variance = targetBudget - totalEst;
-  const remainingPaid = Math.max(0, totalEst - totalPaid);
-  const paidPct = totalEst > 0 ? Math.round((totalPaid / totalEst) * 100) : 0;
-  const checklistPct = state.budget.items.length > 0 ? Math.round((paidItems / state.budget.items.length) * 100) : 0;
+  async function saveDatabase(commitMsg) {
+    const token = document.getElementById("ghToken").value.trim();
+    if (!token) {
+      setStatus("Please paste your GitHub Fine-Grained Token and click Save Token first.", true);
+      return;
+    }
+    setStatus("Saving changes to budget_database.xlsx on GitHub...");
 
-  // TAB 1 KPIs
-  $("kpiTargetBudget").textContent = fmt(targetBudget);
-  $("kpiCommittedEst").textContent = fmt(totalEst);
-  $("kpiVariance").textContent = (variance >= 0 ? "+" : "") + fmt(variance);
-  $("kpiVariance").className = variance >= 0 ? "green" : "red";
+    try {
+      const wb = buildWorkbook();
+      const base64Content = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
 
-  $("kpiPaid").textContent = fmt(totalPaid);
-  $("meterPaidProgress").style.width = Math.min(100, paidPct) + "%";
-  $("kpiRemaining").textContent = fmt(remainingPaid);
-  $("kpiPaidPercent").textContent = paidPct + "%";
+      const body = { message: commitMsg, content: base64Content };
+      if (fileSha) body.sha = fileSha;
 
-  $("kpiChecklistProgress").textContent = checklistPct + "%";
-  $("meterChecklist").style.width = checklistPct + "%";
-  $("kpiPaidItemsCount").textContent = `${paidItems} / ${state.budget.items.length}`;
-  $("kpiPartialCount").textContent = partialItems;
+      const res = await fetch(API_URL, {
+        method: "PUT",
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
 
-  // Catering KPI
-  const mealTotal = state.meals.items.reduce((s, i) => s + (i.price * i.count), 0);
-  const totalGuests = state.guests.filter(g => g.rsvp === "Attending").reduce((s, g) => s + 1 + g.plusOne, 0);
-  $("kpiCateringTotal").textContent = fmt(mealTotal);
-  $("kpiGuestCount").textContent = totalGuests;
-  $("kpiAvgCostPerGuest").textContent = totalGuests > 0 ? fmt(mealTotal / totalGuests) : fmt(0);
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || `HTTP ${res.status}`);
+      }
 
-  // Overview Pending Items Widget
-  const pendingItems = state.budget.items.filter(i => i.paidAmount < i.estCost);
-  $("badgePendingCount").textContent = `${pendingItems.length} Pending`;
-  const pendingContainer = $("overviewPendingList");
-  pendingContainer.innerHTML = "";
+      const result = await res.json();
+      fileSha = result.content.sha;
+      renderAll();
+      setStatus(`Saved: ${commitMsg}`);
+    } catch (e) {
+      setStatus(`Save error: ${e.message}`, true);
+    }
+  }
 
-  if (!pendingItems.length) {
-    pendingContainer.innerHTML = `<div class="span12 tiny muted" style="padding:12px;">🎉 All budget line items are fully paid!</div>`;
-  } else {
-    pendingItems.slice(0, 4).forEach(item => {
-      const rem = item.estCost - item.paidAmount;
-      const card = document.createElement("div");
-      card.className = "card span6";
-      card.style.padding = "12px";
-      card.innerHTML = `
-        <div class="row">
-          <strong>${item.title}</strong>
-          <span class="badge ${item.paidAmount > 0 ? 'partial' : 'unpaid'}">${item.paidAmount > 0 ? 'Partial' : 'Unpaid'}</span>
-        </div>
-        <div class="statrow" style="margin-top:6px;">
-          <span>Remaining: <strong class="red">${fmt(rem)}</strong></span>
-          <button class="primary" style="padding:4px 8px; min-height:28px; font-size:11px;" onclick="quickAdjustPayment('${item.id}', 100)">Mark Paid</button>
-        </div>
-      `;
-      pendingContainer.appendChild(card);
+  async function loadDatabase() {
+    setStatus(`Loading ${FILE_PATH} from ${OWNER}/${REPO}...`);
+    const token = document.getElementById("ghToken").value.trim();
+    const headers = { "Accept": "application/vnd.github+json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    try {
+      const res = await fetch(`${API_URL}?t=${Date.now()}`, { headers });
+
+      if (res.status === 404) {
+        // File doesn't exist yet -> auto-initialize with sample structure!
+        fileSha = null;
+        db = {
+          savingsGoal: 50000,
+          salary: [
+            { ID: "SAL-001", Date: "2026-12-01", Type: "Income", Category: "Monthly Salary", Amount: 180000, Payment_Status: "Completed", Notes: "Primary salary" },
+            { ID: "SAL-002", Date: "2026-12-03", Type: "Expense", Category: "Rent & Bills", Amount: 45000, Payment_Status: "Completed", Notes: "Monthly housing" }
+          ],
+          tasks: [
+            { Task_ID: "TSK-001", Task_Name: "Vehicle Maintenance", Due_Date: "2026-12-15", Allocated_Budget: 35000, Actual_Spent: 15000, Completion_Status: "Partially Completed", Notes: "Oil change done; alignment pending" }
+          ],
+          loans: [
+            { Loan_ID: "LN-001", Lender_Or_Loan_Name: "Bank Personal Loan", Total_Loan_Amount: 300000, Installment_Amount: 25000, Total_Installments: 12, Amount_Paid: 50000, Next_Due_Date: "2026-12-25", Status: "Active", Settlement_Date: "", Comments: "2 installments paid" }
+          ]
+        };
+        renderAll();
+        if (token) {
+          await saveDatabase("Initialize budget_database.xlsx");
+        } else {
+          setStatus("Database not created yet. Paste your Token above and click 'Save Token' to auto-create budget_database.xlsx!");
+        }
+        return;
+      }
+
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      const data = await res.json();
+      fileSha = data.sha;
+
+      const wb = XLSX.read(data.content, { type: "base64" });
+
+      // Parse Salary_Budget (Headers at row index 4 -> range: 4)
+      if (wb.Sheets["Salary_Budget"]) {
+        const sSheet = wb.Sheets["Salary_Budget"];
+        const goalCell = sSheet["B3"];
+        if (goalCell && !isNaN(goalCell.v)) db.savingsGoal = Number(goalCell.v);
+        db.salary = XLSX.utils.sheet_to_json(sSheet, { range: 4 });
+      }
+
+      // Parse Task_Budget
+      if (wb.Sheets["Task_Budget"]) {
+        db.tasks = XLSX.utils.sheet_to_json(wb.Sheets["Task_Budget"], { range: 4 });
+      }
+
+      // Parse Loan_Tracker
+      if (wb.Sheets["Loan_Tracker"]) {
+        db.loans = XLSX.utils.sheet_to_json(wb.Sheets["Loan_Tracker"], { range: 4 });
+      }
+
+      renderAll();
+      setStatus("Database synced with GitHub.");
+    } catch (e) {
+      setStatus(`Load error: ${e.message}`, true);
+    }
+  }
+
+  // --- MODULE 1 ACTIONS: SALARY & SAVINGS ---
+  function updateSavingsGoal() {
+    const val = Number(document.getElementById("savingsGoalInput").value);
+    if (val < 0) return alert("Enter a valid goal amount.");
+    db.savingsGoal = val;
+    saveDatabase(`Update savings goal to ${val}`);
+  }
+
+  function addSalaryEntry() {
+    const amt = Number(document.getElementById("salAmount").value);
+    const cat = document.getElementById("salCategory").value.trim();
+    if (!cat || amt <= 0) return alert("Category and valid Amount are required.");
+
+    db.salary.push({
+      ID: `SAL-${String(db.salary.length + 1).padStart(3, "0")}`,
+      Date: document.getElementById("salDate").value,
+      Type: document.getElementById("salType").value,
+      Category: cat,
+      Amount: amt,
+      Payment_Status: document.getElementById("salStatus").value,
+      Notes: document.getElementById("salNotes").value.trim()
     });
+    document.getElementById("salCategory").value = "";
+    document.getElementById("salAmount").value = "";
+    document.getElementById("salNotes").value = "";
+    saveDatabase(`Add ${cat} (${amt})`);
   }
 
-  // TAB 2: BUDGET RENDER
-  $("budgetCurrentTarget").textContent = fmt(targetBudget);
-  renderBudgetTab();
-
-  // TAB 3: CATERING RENDER
-  renderMealTab();
-
-  // TAB 4: GUESTS & TIMELINE RENDER
-  renderGuestsAndTimeline();
-
-  // Draw Charts
-  setTimeout(() => {
-    renderDonutChart();
-    renderCategoryChart();
-  }, 50);
-}
-
-function renderBudgetTab() {
-  const searchTerm = ($("budgetSearch")?.value || "").toLowerCase();
-  const filterStatus = $("budgetFilterStatus")?.value || "ALL";
-  const container = $("budgetItemList");
-  if (!container) return;
-
-  container.innerHTML = "";
-
-  let filtered = state.budget.items.filter(item => {
-    const matchesSearch = item.title.toLowerCase().includes(searchTerm) || item.category.toLowerCase().includes(searchTerm);
-    const isPaid = item.paidAmount >= item.estCost && item.estCost > 0;
-    const isPartial = item.paidAmount > 0 && item.paidAmount < item.estCost;
-    const isUnpaid = item.paidAmount === 0;
-
-    if (filterStatus === "PAID") return matchesSearch && isPaid;
-    if (filterStatus === "PARTIAL") return matchesSearch && isPartial;
-    if (filterStatus === "UNPAID") return matchesSearch && isUnpaid;
-    return matchesSearch;
-  });
-
-  $("budgetListCount").textContent = filtered.length;
-  let totalEstSum = 0, totalPaidSum = 0;
-  state.budget.items.forEach(i => { totalEstSum += i.estCost; totalPaidSum += i.paidAmount; });
-  $("budgetTotalEst").textContent = fmt(totalEstSum);
-  $("budgetTotalPaid").textContent = fmt(totalPaidSum);
-
-  if (!filtered.length) {
-    container.innerHTML = `<div class="empty muted">No budget line items match your filter criteria.</div>`;
-    return;
+  function toggleSalaryStatus(idx) {
+    db.salary[idx].Payment_Status = db.salary[idx].Payment_Status === "Completed" ? "Pending" : "Completed";
+    saveDatabase(`Toggle status for ${db.salary[idx].ID}`);
   }
 
-  filtered.forEach(item => {
-    const pct = item.estCost > 0 ? Math.min(100, Math.round((item.paidAmount / item.estCost) * 100)) : 0;
-    const isPaid = item.paidAmount >= item.estCost && item.estCost > 0;
-    const isPartial = item.paidAmount > 0 && !isPaid;
+  // --- MODULE 2 ACTIONS: TASK BUDGET ---
+  function addTaskEntry() {
+    const name = document.getElementById("taskName").value.trim();
+    const alloc = Number(document.getElementById("taskAlloc").value);
+    const spent = Number(document.getElementById("taskSpent").value || 0);
+    if (!name || alloc <= 0) return alert("Task Name and Allocated Budget are required.");
 
-    const el = document.createElement("div");
-    el.className = "item-card";
-    el.innerHTML = `
-      <div class="item-card-header">
-        <div>
-          <span class="eyebrow">${item.category}</span>
-          <h3 style="margin:2px 0;">${item.title}</h3>
-          ${item.dueDate ? `<div class="tiny muted">📅 Due: ${item.dueDate}</div>` : ''}
-        </div>
-        <span class="badge ${isPaid ? 'paid' : isPartial ? 'partial' : 'unpaid'}">
-          ${isPaid ? 'Paid' : isPartial ? 'Partial' : 'Unpaid'}
-        </span>
-      </div>
-      <div class="meter ${isPaid ? 'success' : ''}"><span style="width:${pct}%;"></span></div>
-      <div class="statrow">
-        <span>Paid: <strong>${fmt(item.paidAmount)}</strong> of ${fmt(item.estCost)} (${pct}%)</span>
-        <span>Remaining: <strong class="${isPaid ? 'green' : 'red'}">${fmt(item.estCost - item.paidAmount)}</strong></span>
-      </div>
-      ${item.notes ? `<div class="tiny muted" style="margin-top:6px;">📝 ${item.notes}</div>` : ''}
-      <div class="action-row">
-        <button style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="quickAdjustPayment('${item.id}', 50)">+50% Paid</button>
-        <button class="secondary" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="quickAdjustPayment('${item.id}', 100)">Mark Fully Paid</button>
-        <button class="secondary" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="editBudgetItem('${item.id}')">Edit</button>
-        <button class="danger" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="deleteBudgetItem('${item.id}')">Delete</button>
-      </div>
-    `;
-    container.appendChild(el);
-  });
-}
+    let status = "Not Started";
+    if (spent >= alloc) status = "Fully Completed";
+    else if (spent > 0) status = "Partially Completed";
 
-function renderMealTab() {
-  const container = $("mealList");
-  if (!container) return;
-  container.innerHTML = "";
-
-  const totalCost = state.meals.items.reduce((s, i) => s + (i.price * i.count), 0);
-  const totalItems = state.meals.items.length;
-  const totalGuests = state.guests.filter(g => g.rsvp === "Attending").reduce((s, g) => s + 1 + g.plusOne, 0);
-
-  $("mealGrandTotal").textContent = fmt(totalCost);
-  $("mealSubDetails").textContent = `${totalItems} menu selections for ~${totalGuests} confirmed attending guests`;
-
-  if (!state.meals.items.length) {
-    container.innerHTML = `<div class="empty muted">No menu selections or catering packages added.</div>`;
-    return;
+    db.tasks.push({
+      Task_ID: `TSK-${String(db.tasks.length + 1).padStart(3, "0")}`,
+      Task_Name: name,
+      Due_Date: document.getElementById("taskDue").value,
+      Allocated_Budget: alloc,
+      Actual_Spent: spent,
+      Completion_Status: status,
+      Notes: document.getElementById("taskNotes").value.trim()
+    });
+    document.getElementById("taskName").value = "";
+    document.getElementById("taskAlloc").value = "";
+    document.getElementById("taskSpent").value = "0";
+    document.getElementById("taskNotes").value = "";
+    saveDatabase(`Add task plan: ${name}`);
   }
 
-  state.meals.items.forEach(item => {
-    const subtotal = item.price * item.count;
-    const card = document.createElement("div");
-    card.className = "item-card";
-    card.innerHTML = `
-      <div class="item-card-header">
-        <div>
-          <span class="eyebrow">${item.course}</span>
-          <h3 style="margin:2px 0;">${item.name}</h3>
-        </div>
-        <span class="badge ${item.status === 'Approved' ? 'paid' : 'partial'}">${item.status}</span>
-      </div>
-      <div class="statrow">
-        <span>Unit Price: <strong>${fmt(item.price)}</strong> × ${item.count} Guests</span>
-        <span>Subtotal: <strong class="yellow">${fmt(subtotal)}</strong></span>
-      </div>
-      ${item.dietary ? `<div class="tiny cyan" style="margin-top:4px;">🥗 ${item.dietary}</div>` : ''}
-      ${item.notes ? `<div class="tiny muted" style="margin-top:4px;">📝 ${item.notes}</div>` : ''}
-      <div class="action-row" style="margin-top:8px;">
-        <button class="danger" style="padding:4px 8px; min-height:30px; font-size:11px;" onclick="deleteMealItem('${item.id}')">Delete</button>
-      </div>
-    `;
-    container.appendChild(card);
-  });
-}
+  function logTaskExpense(idx, mode) {
+    const task = db.tasks[idx];
+    const remaining = Math.max(0, Number(task.Allocated_Budget) - Number(task.Actual_Spent));
 
-function renderGuestsAndTimeline() {
-  // Guest List
-  const guestContainer = $("guestList");
-  if (guestContainer) {
-    guestContainer.innerHTML = "";
-    const attending = state.guests.filter(g => g.rsvp === "Attending").length;
-    const pending = state.guests.filter(g => g.rsvp === "Pending").length;
-    const declined = state.guests.filter(g => g.rsvp === "Declined").length;
-
-    $("guestAttendingCount").textContent = attending;
-    $("guestPendingCount").textContent = pending;
-    $("guestDeclinedCount").textContent = declined;
-
-    if (!state.guests.length) {
-      guestContainer.innerHTML = `<div class="empty muted">No guests added yet.</div>`;
+    if (mode === "full") {
+      task.Actual_Spent = Number(task.Allocated_Budget);
+      task.Completion_Status = "Fully Completed";
+      const note = prompt("Add completion note (optional):", task.Notes || "");
+      if (note !== null) task.Notes = note;
+      saveDatabase(`Complete task ${task.Task_Name}`);
     } else {
-      state.guests.forEach(g => {
-        const item = document.createElement("div");
-        item.className = "statrow";
-        item.innerHTML = `
-          <div>
-            <strong>${g.name}</strong> <span class="tiny muted">(${g.side})</span>
-            ${g.plusOne > 0 ? `<div class="tiny cyan">+${g.plusOne} Plus-One(s)</div>` : ''}
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="badge ${g.rsvp === 'Attending' ? 'paid' : g.rsvp === 'Pending' ? 'partial' : 'unpaid'}">${g.rsvp}</span>
-            <button class="danger" style="padding:2px 6px; min-height:26px; font-size:10px;" onclick="deleteGuest('${g.id}')">✕</button>
-          </div>
-        `;
-        guestContainer.appendChild(item);
-      });
+      const addAmtStr = prompt(`Enter additional expense spent on "${task.Task_Name}" (Remaining: ${fmt(remaining)}):`);
+      if (!addAmtStr) return;
+      const addAmt = Number(addAmtStr);
+      if (isNaN(addAmt) || addAmt <= 0) return alert("Invalid amount.");
+
+      task.Actual_Spent = Number(task.Actual_Spent) + addAmt;
+      task.Completion_Status = task.Actual_Spent >= Number(task.Allocated_Budget) ? "Fully Completed" : "Partially Completed";
+      const note = prompt("Update progress note:", task.Notes || "");
+      if (note !== null) task.Notes = note;
+      saveDatabase(`Log partial expense (${addAmt}) on ${task.Task_Name}`);
     }
   }
 
-  // Timeline
-  const timelineContainer = $("timelineList");
-  if (timelineContainer) {
-    timelineContainer.innerHTML = "";
-    if (!state.timeline.length) {
-      timelineContainer.innerHTML = `<div class="empty muted">No timeline events scheduled.</div>`;
-    } else {
-      state.timeline.forEach(t => {
-        const row = document.createElement("div");
-        row.className = "item-card";
-        row.style.padding = "10px";
-        row.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTimelineCompleted('${t.id}')" style="width:20px; min-height:20px; cursor:pointer;">
-              <div>
-                <strong style="${t.completed ? 'text-decoration:line-through; opacity:0.5;' : ''}">${t.time} — ${t.title}</strong>
-                <div class="tiny muted">Owner: ${t.owner || 'N/A'}</div>
-              </div>
-            </div>
-            <button class="danger" style="padding:2px 6px; min-height:26px; font-size:10px;" onclick="deleteTimelineItem('${t.id}')">✕</button>
-          </div>
-        `;
-        timelineContainer.appendChild(row);
-      });
-    }
+  // --- MODULE 3 ACTIONS: LOANS ---
+  function addLoanEntry() {
+    const name = document.getElementById("loanName").value.trim();
+    const total = Number(document.getElementById("loanTotal").value);
+    const inst = Number(document.getElementById("loanInstAmt").value);
+    const count = Number(document.getElementById("loanInstCount").value || 1);
+    if (!name || total <= 0) return alert("Loan Name and Total Amount are required.");
+
+    db.loans.push({
+      Loan_ID: `LN-${String(db.loans.length + 1).padStart(3, "0")}`,
+      Lender_Or_Loan_Name: name,
+      Total_Loan_Amount: total,
+      Installment_Amount: inst || total,
+      Total_Installments: count,
+      Amount_Paid: 0,
+      Next_Due_Date: document.getElementById("loanNextDue").value,
+      Status: "Active",
+      Settlement_Date: "",
+      Comments: document.getElementById("loanComments").value.trim()
+    });
+    document.getElementById("loanName").value = "";
+    document.getElementById("loanTotal").value = "";
+    document.getElementById("loanInstAmt").value = "";
+    document.getElementById("loanInstCount").value = "";
+    document.getElementById("loanComments").value = "";
+    saveDatabase(`Add loan: ${name}`);
   }
-}
 
-// Window Event Listeners & Bootstrapping
-window.addEventListener("DOMContentLoaded", () => {
-  loadState();
-  render();
-  setInterval(updateCountdown, 30000);
-});
+  function payLoanInstallment(idx, settleFull = false) {
+    const loan = db.loans[idx];
+    const rem = Math.max(0, Number(loan.Total_Loan_Amount) - Number(loan.Amount_Paid));
+    if (rem <= 0) return alert("This loan is already settled.");
 
-window.addEventListener("resize", () => {
-  renderDonutChart();
-  renderCategoryChart();
-});
+    let payAmt = settleFull ? rem : Math.min(rem, Number(loan.Installment_Amount));
+    if (!settleFull) {
+      const custom = prompt(`Pay installment for "${loan.Lender_Or_Loan_Name}" (Default: ${payAmt}):`, payAmt);
+      if (!custom) return;
+      payAmt = Number(custom);
+      if (isNaN(payAmt) || payAmt <= 0) return alert("Invalid amount.");
+    }
 
-})();
+    const comment = prompt("Add payment/settlement comment:", loan.Comments || "");
+    if (comment !== null) loan.Comments = comment;
+
+    loan.Amount_Paid = Number(loan.Amount_Paid) + payAmt;
+    if (loan.Amount_Paid >= Number(loan.Total_Loan_Amount)) {
+      loan.Amount_Paid = Number(loan.Total_Loan_Amount);
+      loan.Status = "Settled";
+      loan.Settlement_Date = new Date().toISOString().slice(0, 10);
+    }
+    saveDatabase(`${settleFull ? "Settle" : "Pay installment on"} ${loan.Lender_Or_Loan_Name}`);
+  }
+
+  function downloadExcelCopy() {
+    const wb = buildWorkbook();
+    XLSX.writeFile(wb, "budget_database.xlsx");
+  }
+
+  // --- RENDER UI ---
+  function renderAll() {
+    // 1. Salary calculations
+    const totalIncome = db.salary.filter(r => r.Type === "Income").reduce((s, r) => s + Number(r.Amount), 0);
+    const totalExpense = db.salary.filter(r => r.Type === "Expense").reduce((s, r) => s + Number(r.Amount), 0);
+    const actualSavings = totalIncome - totalExpense;
+    const goalPct = db.savingsGoal > 0 ? Math.min(100, Math.round((actualSavings / db.savingsGoal) * 100)) : 0;
+    document.getElementById("savingsGoalInput").value = db.savingsGoal;
+
+    document.getElementById("salaryKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Total Income</div><div class="val">${fmt(totalIncome)}</div></div>
+      <div class="kpi"><div class="lbl">Total Expenses</div><div class="val">${fmt(totalExpense)}</div></div>
+      <div class="kpi"><div class="lbl">Actual Savings</div><div class="val">${fmt(actualSavings)}</div></div>
+      <div class="kpi">
+        <div class="lbl">Savings Goal (${goalPct}%)</div>
+        <div class="val">${fmt(db.savingsGoal)}</div>
+        <div class="progress-bg"><div class="progress-fill" style="width:${Math.max(0, goalPct)}%"></div></div>
+      </div>
+    `;
+
+    document.getElementById("salaryTable").innerHTML = `
+      <tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Status</th><th>Notes</th><th>Action</th></tr>
+      ${db.salary.map((r, i) => `
+        <tr>
+          <td>${r.Date || ""}</td>
+          <td><span class="badge ${r.Type === "Income" ? "b-green" : "b-red"}">${r.Type}</span></td>
+          <td><strong>${r.Category}</strong></td>
+          <td>${fmt(r.Amount)}</td>
+          <td><span class="badge ${r.Payment_Status === "Completed" ? "b-green" : "b-yellow"}">${r.Payment_Status}</span></td>
+          <td>${r.Notes || ""}</td>
+          <td><button class="sm secondary" onclick="toggleSalaryStatus(${i})">Toggle Status</button></td>
+        </tr>
+      `).join("")}
+    `;
+
+    // 2. Task calculations
+    const taskAllocTotal = db.tasks.reduce((s, t) => s + Number(t.Allocated_Budget), 0);
+    const taskSpentTotal = db.tasks.reduce((s, t) => s + Number(t.Actual_Spent), 0);
+    const taskRemTotal = taskAllocTotal - taskSpentTotal;
+
+    document.getElementById("taskKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Planned Budget</div><div class="val">${fmt(taskAllocTotal)}</div></div>
+      <div class="kpi"><div class="lbl">Total Spent</div><div class="val">${fmt(taskSpentTotal)}</div></div>
+      <div class="kpi"><div class="lbl">Remaining Budget</div><div class="val">${fmt(taskRemTotal)}</div></div>
+    `;
+
+    document.getElementById("taskTable").innerHTML = `
+      <tr><th>Task</th><th>Due</th><th>Budget</th><th>Spent</th><th>Remaining</th><th>Status</th><th>Notes</th><th>Manage</th></tr>
+      ${db.tasks.map((t, i) => {
+        const rem = Number(t.Allocated_Budget) - Number(t.Actual_Spent);
+        const badgeCls = t.Completion_Status === "Fully Completed" ? "b-green" : (t.Completion_Status === "Partially Completed" ? "b-yellow" : "b-red");
+        return `
+          <tr>
+            <td><strong>${t.Task_Name}</strong></td>
+            <td>${t.Due_Date || ""}</td>
+            <td>${fmt(t.Allocated_Budget)}</td>
+            <td>${fmt(t.Actual_Spent)}</td>
+            <td>${fmt(rem)}</td>
+            <td><span class="badge ${badgeCls}">${t.Completion_Status}</span></td>
+            <td>${t.Notes || ""}</td>
+            <td style="white-space:nowrap;">
+              <button class="sm" onclick="logTaskExpense(${i}, 'partial')">+ Partial</button>
+              <button class="sm success-btn" onclick="logTaskExpense(${i}, 'full')">Complete Full</button>
+            </td>
+          </tr>
+        `;
+      }).join("")}
+    `;
+
+    // 3. Loan calculations
+    const loanPrincipal = db.loans.reduce((s, l) => s + Number(l.Total_Loan_Amount), 0);
+    const loanPaid = db.loans.reduce((s, l) => s + Number(l.Amount_Paid), 0);
+    const loanRem = Math.max(0, loanPrincipal - loanPaid);
+
+    document.getElementById("loanKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Total Loans</div><div class="val">${fmt(loanPrincipal)}</div></div>
+      <div class="kpi"><div class="lbl">Total Paid</div><div class="val">${fmt(loanPaid)}</div></div>
+      <div class="kpi"><div class="lbl">Remaining Debt</div><div class="val">${fmt(loanRem)}</div></div>
+    `;
+
+    document.getElementById("loanTable").innerHTML = `
+      <tr><th>Loan</th><th>Total</th><th>Installment</th><th>Paid</th><th>Balance</th><th>Status</th><th>Comments</th><th>Action</th></tr>
+      ${db.loans.map((l, i) => {
+        const bal = Math.max(0, Number(l.Total_Loan_Amount) - Number(l.Amount_Paid));
+        const isSettled = l.Status === "Settled" || bal === 0;
+        return `
+          <tr>
+            <td><strong>${l.Lender_Or_Loan_Name}</strong><br><small style="color:var(--muted)">Due: ${l.Next_Due_Date || "N/A"}</small></td>
+            <td>${fmt(l.Total_Loan_Amount)}</td>
+            <td>${fmt(l.Installment_Amount)}</td>
+            <td>${fmt(l.Amount_Paid)}</td>
+            <td><strong>${fmt(bal)}</strong></td>
+            <td><span class="badge ${isSettled ? "b-green" : "b-yellow"}">${isSettled ? "Settled" : l.Status}</span></td>
+            <td>${l.Comments || ""}</td>
+            <td style="white-space:nowrap;">
+              ${isSettled ? `Settled (${l.Settlement_Date || "Done"})` : `
+                <button class="sm" onclick="payLoanInstallment(${i}, false)">Pay Installment</button>
+                <button class="sm success-btn" onclick="payLoanInstallment(${i}, true)">Settle Full</button>
+              `}
+            </td>
+          </tr>
+        `;
+      }).join("")}
+    `;
+
+    // 0. Dashboard Summary KPIs
+    document.getElementById("dashKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Net Savings</div><div class="val">${fmt(actualSavings)}</div></div>
+      <div class="kpi"><div class="lbl">Savings Goal Progress</div><div class="val">${goalPct}%</div></div>
+      <div class="kpi"><div class="lbl">Task Budget Left</div><div class="val">${fmt(taskRemTotal)}</div></div>
+      <div class="kpi"><div class="lbl">Total Loan Balance</div><div class="val">${fmt(loanRem)}</div></div>
+    `;
+  }
+
+  loadDatabase();
 </script>
 </body>
 </html>
