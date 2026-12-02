@@ -1,0 +1,49 @@
+<div class="admin-body">
+  <div class="container">
+    <div class="kpi-grid" id="adminKpis"></div>
+
+    <!-- Encrypted Excel Database Provisioner -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Database Files (Encrypted Excel Storage)</h2>
+        <button class="btn btn-xs btn-accent" id="initAllDbBtn">Initialize All Missing</button>
+      </div>
+      <div class="table-wrap" id="dbProvisionTable"></div>
+    </div>
+
+    <!-- User Directory & Access Control -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Registered Users</h2>
+        <button class="btn btn-xs" id="openAddUserBtn">Add User</button>
+      </div>
+      <div class="table-wrap" id="adminUsersTable"></div>
+    </div>
+
+    <!-- Free Direct Email Delivery Settings (EmailJS) -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Credential Email Service (EmailJS)</h2>
+      </div>
+      <form id="emailConfigForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="emailServiceId">Service ID</label>
+            <input type="text" id="emailServiceId" placeholder="service_xxxxxxx" />
+          </div>
+          <div class="field">
+            <label for="emailTemplateId">Template ID</label>
+            <input type="text" id="emailTemplateId" placeholder="template_xxxxxxx" />
+          </div>
+          <div class="field">
+            <label for="emailPublicKey">Public Key</label>
+            <input type="text" id="emailPublicKey" placeholder="Public API key" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline btn-xs" style="margin-top:0.75rem;">
+          Save Email Configuration
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
