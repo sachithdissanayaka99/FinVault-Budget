@@ -30,7 +30,7 @@
       --red-50: #fee2e2;
       --radius: 12px;
       --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.12);
     }
 
     * {
@@ -213,8 +213,8 @@
     .drawer-item.danger:hover { background: var(--red-50); }
 
     /* ==================== LAYOUT & NAVIGATION ==================== */
-    .app-body { padding-bottom: 82px; }
-    .admin-body { padding-bottom: 2rem; }
+    .app-body { padding-bottom: 88px; }
+    .admin-body { padding-bottom: 5rem; }
 
     .container {
       max-width: 980px;
@@ -259,6 +259,242 @@
     .view { display: none; }
     .view.active { display: block; animation: fadeIn 0.16s ease; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ==================== FLOATING BOTTOM-RIGHT CHAT BUTTON ==================== */
+    .chat-fab {
+      position: fixed;
+      right: 16px;
+      bottom: 76px;
+      z-index: 48;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--obsidian);
+      color: var(--white);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .chat-fab.admin-pos {
+      bottom: 20px;
+    }
+    .chat-fab:active {
+      transform: scale(0.95);
+    }
+    .chat-fab-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--teal-600);
+      color: var(--white);
+      font-size: 0.66rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--white);
+    }
+
+    /* ==================== CHAT DRAWER / SHEET ==================== */
+    .chat-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 95;
+      display: none;
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+    @media (min-width: 640px) {
+      .chat-backdrop {
+        padding: 1rem;
+      }
+    }
+    .chat-backdrop.open {
+      display: flex;
+    }
+
+    .chat-panel {
+      width: 100%;
+      max-width: 430px;
+      height: 82vh;
+      max-height: 640px;
+      background: var(--slate-100);
+      border-radius: 18px 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.24);
+      animation: slideUp 0.18s ease;
+    }
+    @media (min-width: 640px) {
+      .chat-panel {
+        border-radius: 16px;
+        height: 560px;
+      }
+    }
+
+    .chat-hdr {
+      background: var(--obsidian);
+      color: var(--white);
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .chat-hdr-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .chat-hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .chat-hdr-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .chat-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .chat-msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 84%;
+    }
+    .chat-msg-row.mine {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+    .chat-msg-row.theirs {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .chat-sender {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--teal-700);
+      margin-bottom: 3px;
+      padding: 0 4px;
+    }
+    .chat-msg-row.mine .chat-sender {
+      color: var(--slate-500);
+    }
+
+    .chat-bubble {
+      padding: 0.62rem 0.82rem;
+      border-radius: 13px;
+      font-size: 0.84rem;
+      line-height: 1.42;
+      word-break: break-word;
+      box-shadow: var(--shadow-sm);
+    }
+    .chat-msg-row.theirs .chat-bubble {
+      background: var(--white);
+      color: var(--obsidian);
+      border: 1px solid var(--slate-200);
+      border-bottom-left-radius: 4px;
+    }
+    .chat-msg-row.mine .chat-bubble {
+      background: var(--obsidian);
+      color: var(--white);
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-top: 3px;
+      padding: 0 4px;
+      font-size: 0.68rem;
+      color: var(--slate-500);
+    }
+    .chat-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--teal-700);
+      cursor: pointer;
+    }
+    .chat-link-btn.del {
+      color: var(--red-700);
+    }
+
+    .chat-edit-bar {
+      background: var(--amber-50);
+      color: var(--amber-700);
+      padding: 0.4rem 0.85rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #fde68a;
+    }
+
+    .chat-composer {
+      background: var(--white);
+      border-top: 1px solid var(--slate-200);
+      padding: 0.65rem 0.75rem env(safe-area-inset-bottom, 0.65rem);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .chat-composer input {
+      flex: 1;
+      border-radius: 10px;
+      padding: 0.58rem 0.75rem;
+      font-size: 0.86rem;
+    }
+    .chat-send-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--teal-700);
+      color: var(--white);
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .chat-send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
 
     /* ==================== KPI CARDS ==================== */
     .kpi-grid {
@@ -639,7 +875,7 @@
         <polyline points="2 12 12 17 22 12"></polyline>
       </svg>
     </div>
-    <button class="hamburger-btn" onclick="openDrawer('admin')" aria-label="Menu">
+    <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menu">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <line x1="3" y1="6" x2="21" y2="6"></line>
         <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -683,7 +919,7 @@
         <polyline points="2 12 12 17 22 12"></polyline>
       </svg>
     </div>
-    <button class="hamburger-btn" onclick="openDrawer('user')" aria-label="Menu">
+    <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menu">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <line x1="3" y1="6" x2="21" y2="6"></line>
         <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -839,6 +1075,59 @@
   </nav>
 </div>
 
+<!-- FLOATING BOTTOM-RIGHT CHAT ICON BUTTON -->
+<button id="chatFab" class="chat-fab hidden" onclick="openChatDrawer()" aria-label="Workspace Chat">
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+  </svg>
+  <span id="chatCountBadge" class="chat-fab-badge hidden">0</span>
+</button>
+
+<!-- TEAM CHAT DRAWER -->
+<div class="chat-backdrop" id="chatBackdrop" onclick="if(event.target===this) closeChatDrawer()">
+  <div class="chat-panel">
+    <div class="chat-hdr">
+      <div class="chat-hdr-title">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Workspace Channel</span>
+      </div>
+      <div class="chat-hdr-actions">
+        <button class="chat-hdr-btn" onclick="refreshChatMessages()" aria-label="Refresh Messages" title="Refresh">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+        <button class="chat-hdr-btn" onclick="closeChatDrawer()" aria-label="Close Chat">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="chat-feed" id="chatMessagesList"></div>
+
+    <div id="chatEditIndicator" class="chat-edit-bar hidden">
+      <span>Editing message</span>
+      <button class="chat-link-btn del" onclick="cancelEditChat()">Cancel</button>
+    </div>
+
+    <form class="chat-composer" onsubmit="handleChatSubmit(event)">
+      <input type="text" id="chatInput" placeholder="Write a message..." autocomplete="off" required />
+      <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send Message">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </form>
+  </div>
+</div>
+
 <!-- SLIDE-OVER HAMBURGER DRAWER -->
 <div class="drawer-backdrop" id="drawerBackdrop" onclick="if(event.target===this) closeDrawer()">
   <div class="drawer-panel">
@@ -910,6 +1199,7 @@
   let activePat = "";
   let currentSession = null; // { role: 'admin' | 'user', username, fullName }
   let selectedCustomModId = null;
+  let editingMessageId = null;
 
   let db = {
     users: [],           // { User_ID, Full_Name, Username, Password_Hash, Status, Vault_Token, Created_At }
@@ -920,7 +1210,8 @@
     occasionExpenses: [],// { Expense_ID, Occasion_ID, Item_Name, Planned_Amount, Paid_Amount, Status, Notes }
     loans: [],           // { Loan_ID, Loan_Name, Total_Amount, Installment_Amount, Total_Installments, Paid_Installments, Amount_Paid, Next_Due_Date, Status, Notes }
     loanPayments: [],    // { Payment_ID, Loan_ID, Month, Amount_Paid, Payment_Date, Comment }
-    customModules: []    // { Module_ID, Module_Name, Columns: [...], Rows: [...] }
+    customModules: [],   // { Module_ID, Module_Name, Columns: [...], Rows: [...] }
+    chatMessages: []     // { Message_ID, Sender_Username, Sender_Name, Message_Text, Timestamp, Edited }
   };
 
   const now = new Date();
@@ -946,6 +1237,13 @@
 
   function todayStr() {
     return new Date().toISOString().slice(0, 10);
+  }
+
+  function nowTimestamp() {
+    const d = new Date();
+    const date = d.toISOString().slice(0, 10);
+    const time = d.toTimeString().slice(0, 5);
+    return `${date} ${time}`;
   }
 
   function addOneMonth(dateStr) {
@@ -1035,6 +1333,10 @@
       db.loanPayments.length ? db.loanPayments : [{ Payment_ID: "", Loan_ID: "", Month: "", Amount_Paid: 0, Payment_Date: "", Comment: "" }]
     ), "Loan_Payments");
 
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      db.chatMessages.length ? db.chatMessages : [{ Message_ID: "", Sender_Username: "", Sender_Name: "", Message_Text: "", Timestamp: "", Edited: "" }]
+    ), "Team_Chat");
+
     const metaRows = db.customModules.map(m => ({
       Module_ID: m.Module_ID,
       Module_Name: m.Module_Name,
@@ -1072,6 +1374,7 @@
     const wb = XLSX.read(payload.content, { type: "base64" });
 
     db.users = wb.Sheets["Users"] ? cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Users"]), "User_ID") : [];
+    db.chatMessages = wb.Sheets["Team_Chat"] ? cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Team_Chat"]), "Message_ID") : [];
 
     if (wb.Sheets["Salaries"]) {
       db.salaries = cleanRows(XLSX.utils.sheet_to_json(wb.Sheets["Salaries"]), "ID");
@@ -1132,6 +1435,7 @@
     try {
       if (currentSession?.role === "admin") renderAdminPortal();
       else renderAllUserViews();
+      updateChatBadge();
       await commitWorkbookSilent(commitMsg);
       showToast("Saved");
     } catch (e) {
@@ -1270,7 +1574,6 @@
         throw new Error("Your registration request was declined by the administrator.");
       }
 
-      // Approved user: unlock workspace key from encrypted Vault_Token if available
       if (user.Vault_Token) {
         try {
           activePat = await decryptVaultToken(user.Vault_Token, passHash);
@@ -1357,12 +1660,18 @@
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("drawerUserLabel").textContent = currentSession.fullName || currentSession.username;
 
+    const chatFab = document.getElementById("chatFab");
+    chatFab.classList.remove("hidden");
+    updateChatBadge();
+
     if (currentSession.role === "admin") {
+      chatFab.classList.add("admin-pos");
       document.getElementById("adminApp").classList.remove("hidden");
       document.getElementById("userApp").classList.add("hidden");
       document.getElementById("drawerPdfSection").classList.add("hidden");
       renderAdminPortal();
     } else {
+      chatFab.classList.remove("admin-pos");
       document.getElementById("adminApp").classList.add("hidden");
       document.getElementById("userApp").classList.remove("hidden");
       document.getElementById("drawerPdfSection").classList.remove("hidden");
@@ -1372,8 +1681,10 @@
 
   function logout() {
     closeDrawer();
+    closeChatDrawer();
     sessionStorage.removeItem("ws_session");
     currentSession = null;
+    document.getElementById("chatFab").classList.add("hidden");
     document.getElementById("adminApp").classList.add("hidden");
     document.getElementById("userApp").classList.add("hidden");
     document.getElementById("authScreen").classList.remove("hidden");
@@ -1460,7 +1771,152 @@
   }
 
   // =========================================================================
-  // 5. NAVIGATION, DRAWER & MODAL CONTROLS
+  // 5. TEAM CHAT MODULE (SEND, EDIT, DELETE, SHARED FEED)
+  // =========================================================================
+  function updateChatBadge() {
+    const badge = document.getElementById("chatCountBadge");
+    const count = db.chatMessages.length;
+    if (count > 0) {
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+  }
+
+  async function openChatDrawer() {
+    document.getElementById("chatBackdrop").classList.add("open");
+    renderChatMessages();
+    await refreshChatMessages(true);
+  }
+
+  function closeChatDrawer() {
+    document.getElementById("chatBackdrop").classList.remove("open");
+    cancelEditChat();
+  }
+
+  async function refreshChatMessages(silent = false) {
+    try {
+      await fetchWorkbookSilent();
+      renderChatMessages();
+      updateChatBadge();
+      if (!silent) showToast("Messages updated");
+    } catch (_) {
+      if (!silent) showToast("Unable to refresh messages");
+    }
+  }
+
+  function renderChatMessages() {
+    const container = document.getElementById("chatMessagesList");
+    if (!db.chatMessages.length) {
+      container.innerHTML = `<div class="empty-state" style="margin:auto;">No messages yet. Start a conversation with your team.</div>`;
+      return;
+    }
+
+    const myUser = String(currentSession?.username || "").toLowerCase();
+
+    container.innerHTML = db.chatMessages.map(m => {
+      const isMine = String(m.Sender_Username || "").toLowerCase() === myUser;
+      const senderDisplay = isMine
+        ? `You (${esc(m.Sender_Username)})`
+        : `${esc(m.Sender_Name || m.Sender_Username)} (@${esc(m.Sender_Username)})`;
+
+      return `
+        <div class="chat-msg-row ${isMine ? "mine" : "theirs"}">
+          <div class="chat-sender">${senderDisplay}</div>
+          <div class="chat-bubble">${esc(m.Message_Text)}</div>
+          <div class="chat-meta">
+            <span>${esc(m.Timestamp)}${m.Edited === "Yes" ? " (edited)" : ""}</span>
+            ${isMine ? `
+              <button type="button" class="chat-link-btn" onclick="startEditChat('${m.Message_ID}')">Edit</button>
+              <button type="button" class="chat-link-btn del" onclick="deleteChatMessage('${m.Message_ID}')">Delete</button>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function startEditChat(msgId) {
+    const msg = db.chatMessages.find(m => m.Message_ID === msgId);
+    if (!msg) return;
+    editingMessageId = msgId;
+    document.getElementById("chatEditIndicator").classList.remove("hidden");
+    const input = document.getElementById("chatInput");
+    input.value = msg.Message_Text;
+    input.focus();
+  }
+
+  function cancelEditChat() {
+    editingMessageId = null;
+    document.getElementById("chatEditIndicator").classList.add("hidden");
+    document.getElementById("chatInput").value = "";
+  }
+
+  async function handleChatSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById("chatInput");
+    const btn = document.getElementById("chatSendBtn");
+    const text = input.value.trim();
+    if (!text || !currentSession) return;
+
+    btn.disabled = true;
+
+    try {
+      // Pull latest workbook before writing to avoid overwriting concurrent edits
+      await fetchWorkbookSilent();
+
+      if (editingMessageId) {
+        const target = db.chatMessages.find(m => m.Message_ID === editingMessageId);
+        if (target && String(target.Sender_Username).toLowerCase() === currentSession.username.toLowerCase()) {
+          target.Message_Text = text;
+          target.Edited = "Yes";
+        }
+        cancelEditChat();
+        renderChatMessages();
+        await commitWorkbookSilent(`Edit chat message by ${currentSession.username}`);
+        showToast("Message updated");
+      } else {
+        db.chatMessages.push({
+          Message_ID: uid("MSG"),
+          Sender_Username: currentSession.username,
+          Sender_Name: currentSession.fullName || currentSession.username,
+          Message_Text: text,
+          Timestamp: nowTimestamp(),
+          Edited: ""
+        });
+        input.value = "";
+        renderChatMessages();
+        updateChatBadge();
+        await commitWorkbookSilent(`Chat message from ${currentSession.username}`);
+      }
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      input.focus();
+    }
+  }
+
+  async function deleteChatMessage(msgId) {
+    if (!confirm("Delete this message?")) return;
+    try {
+      await fetchWorkbookSilent();
+      db.chatMessages = db.chatMessages.filter(m => m.Message_ID !== msgId);
+      if (editingMessageId === msgId) cancelEditChat();
+      renderChatMessages();
+      updateChatBadge();
+      await commitWorkbookSilent(`Delete chat message ${msgId}`);
+      showToast("Message deleted");
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    }
+  }
+
+  // =========================================================================
+  // 6. NAVIGATION, DRAWER & MODAL CONTROLS
   // =========================================================================
   function goTab(tabName) {
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -1489,7 +1945,7 @@
   }
 
   // =========================================================================
-  // 6. MODULE 1: SALARY, ALLOCATIONS & MONTHLY HISTORY
+  // 7. MODULE 1: SALARY, ALLOCATIONS & MONTHLY HISTORY
   // =========================================================================
   function openSalaryModal(id = null) {
     const item = id ? db.salaries.find(s => s.ID === id) : null;
@@ -1724,7 +2180,7 @@
   }
 
   // =========================================================================
-  // 7. MODULE 2: OCCASION EXPENSE PLANNER
+  // 8. MODULE 2: OCCASION EXPENSE PLANNER
   // =========================================================================
   function openOccasionModal(occId = null) {
     const occ = occId ? db.occasions.find(o => o.Occasion_ID === occId) : null;
@@ -1893,7 +2349,7 @@
   }
 
   // =========================================================================
-  // 8. MODULE 3: LOANS & INSTALLMENTS
+  // 9. MODULE 3: LOANS & INSTALLMENTS
   // =========================================================================
   function openLoanModal(loanId = null) {
     const ln = loanId ? db.loans.find(l => l.Loan_ID === loanId) : null;
@@ -2046,7 +2502,7 @@
   }
 
   // =========================================================================
-  // 9. MODULE 4: CUSTOM MODULES
+  // 10. MODULE 4: CUSTOM MODULES
   // =========================================================================
   function openNewModuleModal(editModId = null) {
     const mod = editModId ? db.customModules.find(m => m.Module_ID === editModId) : null;
@@ -2134,7 +2590,7 @@
   }
 
   // =========================================================================
-  // 10. CLIENT-SIDE EXECUTIVE PDF GENERATION (HAMBURGER MENU)
+  // 11. CLIENT-SIDE EXECUTIVE PDF GENERATION (HAMBURGER MENU)
   // =========================================================================
   function exportPdf(reportType) {
     closeDrawer();
@@ -2322,7 +2778,7 @@
   }
 
   // =========================================================================
-  // 11. RENDER ALL USER VIEWS
+  // 12. RENDER ALL USER VIEWS
   // =========================================================================
   function renderAllUserViews() {
     renderSalaryView();
@@ -2679,7 +3135,7 @@
   }
 
   // =========================================================================
-  // 12. SESSION RESTORATION ON PAGE REFRESH (SILENT AUTO-SYNC)
+  // 13. SESSION RESTORATION ON PAGE REFRESH (SILENT AUTO-SYNC)
   // =========================================================================
   (async function initApp() {
     const savedSess = sessionStorage.getItem("ws_session");
