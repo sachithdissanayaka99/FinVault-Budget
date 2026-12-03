@@ -40,14 +40,14 @@ test("payment schedules advance by the selected interval", () => {
     Payment_Interval: 5
   });
   assert.equal(
-    toLocalDateTimeValue(getNextDueAfterPayment(fiveMinute, new Date("2026-01-01T12:12"))),
-    "2026-01-01T12:15"
+    toLocalDateTimeValue(getNextDueAfterPayment(fiveMinute)),
+    "2026-01-01T12:05"
   );
 
   const monthly = sampleLoan();
   assert.equal(
-    toLocalDateTimeValue(getNextDueAfterPayment(monthly, new Date("2026-03-01T10:00"))),
-    "2026-03-31T09:00"
+    toLocalDateTimeValue(getNextDueAfterPayment(monthly)),
+    "2026-02-28T09:00"
   );
 });
 

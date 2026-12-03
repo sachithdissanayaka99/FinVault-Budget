@@ -1,38 +1,14 @@
 import { esc, fmt, todayStr, uid } from "../core/utils.js";
 import { toLocalDateTimeValue } from "../core/payment-schedule.js";
+import { getMonthlyBudget } from "../core/monthly-budget.js";
+import { updateOccasionPayments } from "../core/occasion-payments.js";
+import { confirmForecastOverride, showFormError } from "../ui/form-feedback.js";
 import { persistAndRender } from "../main.js";
 import { state } from "../state.js";
 import { closeModal, openModal } from "../ui/modal.js";
 
 function recordOccasionPayment(expense, amount, paymentDate, notes = "") {
-    if (amount > 0) {
-      if (!paymentDate || Number.isNaN(new Date(paymentDate).getTime())) {
-        throw new Error("A valid payment date is required to record an expense payment.");
-      }
-      state.db.occasionPayments.push({
-        Payment_ID: uid("OCP"),
-        Expense_ID: expense.Expense_ID,
-        Occasion_ID: expense.Occasion_ID,
-        Month: paymentDate.slice(0, 7),
-        Amount_Paid: amount,
-        Payment_Date: paymentDate,
-        Notes: notes
-      });
-      return;
-    }
-
-    let reduction = Math.abs(amount);
-    const payments = state.db.occasionPayments
-      .filter(payment => payment.Expense_ID === expense.Expense_ID)
-      .sort((a, b) => String(b.Payment_Date).localeCompare(String(a.Payment_Date)));
-    for (const payment of payments) {
-      if (!reduction) break;
-      const current = Number(payment.Amount_Paid || 0);
-      const adjusted = Math.min(current, reduction);
-      payment.Amount_Paid = current - adjusted;
-      reduction -= adjusted;
-    }
-    state.db.occasionPayments = state.db.occasionPayments.filter(payment => Number(payment.Amount_Paid || 0) > 0);
+    state.db.occasionPayments = updateOccasionPayments(state.db.occasionPayments, expense, amount, paymentDate, notes);
   }
 
 function openOccasionModal(occId = null) {
@@ -70,26 +46,26 @@ function openOccasionModal(occId = null) {
     `);
   }
 
-function saveOccasionForm(occId) {
+function saveOccasionForm(occId, confirmed = false) {
     const name = document.getElementById("fOccName").value.trim();
     const budget = Number(document.getElementById("fOccBudget").value);
-    if (!name || budget <= 0) return alert("Occasion name and total budget are required.");
+    const date = document.getElementById("fOccDate").value;
+    if (!name || !Number.isFinite(budget) || budget <= 0 || !date) return showFormError("Enter an occasion name, positive total budget, and target date.");
 
     const rec = {
       Occasion_ID: occId || uid("OCC"),
       Occasion_Name: name,
-      Event_Date: document.getElementById("fOccDate").value || todayStr(),
+      Event_Date: date,
       Total_Budget: budget,
       Status: document.getElementById("fOccStatus").value,
       Notes: document.getElementById("fOccNotes").value.trim()
     };
 
-    if (occId) {
-      const idx = state.db.occasions.findIndex(o => o.Occasion_ID === occId);
-      if (idx > -1) state.db.occasions[idx] = rec;
-    } else {
-      state.db.occasions.push(rec);
-    }
+    if (occId && !state.db.occasions.some(occasion => occasion.Occasion_ID === occId)) return showFormError("This occasion no longer exists.");
+    const occasions = occId ? state.db.occasions.map(occasion => occasion.Occasion_ID === occId ? rec : occasion) : [...state.db.occasions, rec];
+    if (!confirmForecastOverride(state.db, { ...state.db, occasions }, [date.slice(0, 7)],
+      `saveOccasionForm('${occId || ""}', true)`, confirmed)) return;
+    state.db.occasions = occasions;
     closeModal();
     persistAndRender(`${occId ? "Update" : "Create"} occasion: ${name}`, "occasions");
   }
@@ -121,7 +97,8 @@ function openOccExpenseModal(occId, expId = null) {
         </div>
         <div class="field">
           <label>Due Date</label>
-          <input type="date" id="fExpDue" value="${esc(exp?.Due_Date || occasion?.Event_Date || todayStr())}" />
+          <input type="datetime-local" id="fExpDue" value="${esc((exp?.Due_Date || occasion?.Event_Date || todayStr()).length === 10
+            ? `${exp?.Due_Date || occasion?.Event_Date || todayStr()}T23:59` : exp.Due_Date)}" />
         </div>
         <div class="field">
           <label>Paid Amount</label>
@@ -142,7 +119,7 @@ function openOccExpenseModal(occId, expId = null) {
     `);
   }
 
-function saveOccExpenseForm(occId, expId) {
+function saveOccExpenseForm(occId, expId, confirmed = false) {
     const name = document.getElementById("fExpName").value.trim();
     const plan = Number(document.getElementById("fExpPlan").value);
     const paid = Number(document.getElementById("fExpPaid").value || 0);
@@ -152,7 +129,7 @@ function saveOccExpenseForm(occId, expId) {
       : 0);
     if (!name || !Number.isFinite(plan) || plan <= 0 || !Number.isFinite(paid) || paid < 0 ||
         (paid > previousPaid && (!paymentDate || Number.isNaN(new Date(paymentDate).getTime())))) {
-      return alert("Enter a valid item name, planned amount, paid amount, and payment date.");
+      return showFormError("Enter a valid item name, planned amount, paid amount, and payment date.");
     }
 
     const status = paid >= plan ? "Completed" : (paid > 0 ? "Partial" : "Planned");
@@ -166,17 +143,18 @@ function saveOccExpenseForm(occId, expId) {
       Status: status,
       Notes: document.getElementById("fExpNotes").value.trim()
     };
+    if (!state.db.occasions.some(occasion => occasion.Occasion_ID === occId)) return showFormError("The parent occasion no longer exists.");
+    if (!rec.Due_Date || Number.isNaN(new Date(rec.Due_Date).getTime())) return showFormError("Enter a valid expense due date and time.");
+    const occasionExpenses = expId ? state.db.occasionExpenses.map(expense => expense.Expense_ID === expId ? rec : expense)
+      : [...state.db.occasionExpenses, rec];
+    if (expId && !state.db.occasionExpenses.some(expense => expense.Expense_ID === expId)) return showFormError("This expense no longer exists.");
+    const occasionPayments = updateOccasionPayments(state.db.occasionPayments, rec, paid - previousPaid, paymentDate);
+    if (!confirmForecastOverride(state.db, { ...state.db, occasionExpenses, occasionPayments },
+      [rec.Due_Date.slice(0, 7), paymentDate.slice(0, 7), state.db.occasions.find(occasion => occasion.Occasion_ID === occId).Event_Date.slice(0, 7)],
+      `saveOccExpenseForm('${occId}', '${expId || ""}', true)`, confirmed)) return;
 
-    if (expId) {
-      const idx = state.db.occasionExpenses.findIndex(e => e.Expense_ID === expId);
-      if (idx > -1) {
-        recordOccasionPayment(rec, paid - Number(state.db.occasionExpenses[idx].Paid_Amount || 0), paymentDate);
-        state.db.occasionExpenses[idx] = rec;
-      }
-    } else {
-      state.db.occasionExpenses.push(rec);
-      recordOccasionPayment(rec, paid, paymentDate);
-    }
+    state.db.occasionExpenses = occasionExpenses;
+    state.db.occasionPayments = occasionPayments;
     closeModal();
     persistAndRender(`${expId ? "Update" : "Add"} expense: ${name}`, "occasions");
   }
@@ -225,7 +203,7 @@ function applyPartialExpense(expId) {
       return alert("Enter a valid payment amount, no greater than the remaining planned amount, and a valid payment date.");
     }
 
-    exp.Paid_Amount = Number(exp.Paid_Amount) + addAmt;
+    exp.Paid_Amount = Math.round((Number(exp.Paid_Amount) + addAmt) * 100) / 100;
     exp.Status = exp.Paid_Amount >= Number(exp.Planned_Amount) ? "Completed" : "Partial";
     exp.Notes = document.getElementById("fPartNote").value.trim();
     recordOccasionPayment(exp, addAmt, paymentDate, exp.Notes);
@@ -241,6 +219,9 @@ function deleteOccExpense(expId) {
   }
 
 function renderOccasionsView() {
+    const month = document.getElementById("activeMonth").value;
+    document.getElementById("occasionMonth").value = month;
+    const budget = getMonthlyBudget(state.db, month);
     const totOccBudget = state.db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0);
     const totOccPaid = state.db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
     const totOccRem = totOccBudget - totOccPaid;
@@ -250,6 +231,9 @@ function renderOccasionsView() {
       <div class="kpi"><div class="lbl">Total Budget</div><div class="val">${fmt(totOccBudget)}</div></div>
       <div class="kpi"><div class="lbl">Executed</div><div class="val">${fmt(totOccPaid)}</div></div>
       <div class="kpi ${totOccRem < 0 ? "danger" : ""}"><div class="lbl">Remaining</div><div class="val">${fmt(totOccRem)}</div></div>
+      <div class="kpi"><div class="lbl">${esc(month)} Income Forecast</div><div class="val">${fmt(budget.projectedIncome)}</div></div>
+      <div class="kpi"><div class="lbl">Monthly Occasion Commitments</div><div class="val">${fmt(budget.occasionCommitments)}</div></div>
+      <div class="kpi ${budget.available < 0 ? "danger" : ""}"><div class="lbl">Available This Month</div><div class="val">${fmt(budget.available)}</div></div>
     `;
 
     const container = document.getElementById("occasionsContainer");

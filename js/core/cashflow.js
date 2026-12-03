@@ -3,6 +3,19 @@ const FIXED_INTERVALS = {
   hourly: 60 * 60_000
 };
 
+function normalizeFrequency(value = "once") {
+  const frequency = String(value).trim().toLowerCase();
+  return {
+    "one-time": "once",
+    "every minute": "minute",
+    "minute(s)": "minute",
+    "hour(s)": "hourly",
+    "day(s)": "daily",
+    "month(s)": "monthly",
+    "year(s)": "yearly"
+  }[frequency] || frequency;
+}
+
 function parseLocalDateTime(value, fallbackTime = "00:00") {
   const raw = String(value || "");
   const normalized = raw.length === 10 ? `${raw}T${fallbackTime}` : raw;
@@ -30,7 +43,7 @@ function getIncomeOccurrenceCount(income, month, cutoff = null) {
   const start = parseLocalDateTime(income.Date);
   if (!start || start > end) return 0;
 
-  const frequency = String(income.Frequency || "once").toLowerCase();
+  const frequency = normalizeFrequency(income.Frequency || "once");
   const frequencyInterval = Number(income.FrequencyInterval || 1);
   if (!Number.isSafeInteger(frequencyInterval) || frequencyInterval < 1) {
     throw new Error("Recurrence interval must be a positive whole number.");
@@ -107,4 +120,4 @@ function getIncomeProjection(incomes, month, now = new Date()) {
   };
 }
 
-export { getIncomeOccurrenceCount, getIncomeProjection };
+export { getIncomeOccurrenceCount, getIncomeProjection, normalizeFrequency };

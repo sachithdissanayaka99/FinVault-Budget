@@ -100,7 +100,10 @@ function reactProps(node) {
 }
 
 function childrenOf(node) {
-  return Array.from(node.childNodes).map((child, index) => toReact(child, index));
+  const tableStructure = /^(TABLE|THEAD|TBODY|TFOOT|TR|COLGROUP)$/.test(node.tagName);
+  return Array.from(node.childNodes)
+    .filter(child => !(tableStructure && child.nodeType === Node.TEXT_NODE && !child.nodeValue.trim()))
+    .map((child, index) => toReact(child, index));
 }
 
 function buttonElement(node, key) {
@@ -152,6 +155,10 @@ function textFieldElement(node, key, multiline = false) {
     "aria-describedby": props["aria-describedby"],
     onInput: props.onInput
   };
+  for (const name of ["min", "max", "step", "list"]) {
+    if (props[name] !== undefined) inputProps[name] = props[name];
+    delete props[name];
+  }
   ["id", "name", "required", "disabled", "autoComplete", "aria-label", "aria-describedby", "onInput"].forEach(name => delete props[name]);
   const value = node.value;
   const type = props.type || "text";
@@ -212,7 +219,15 @@ function toReact(node, key) {
   if (tag === "select") return selectElement(node, key);
 
   const props = reactProps(node);
+  if (tag === "option" && node.hasAttribute("value")) props.value = node.getAttribute("value");
+  if (tag === "label" && !node.hasAttribute("for")) {
+    const control = node.parentElement?.querySelector("input[id],select[id],textarea[id]");
+    if (control) props.htmlFor = control.id;
+  }
   props.key = key;
+  if (["area", "base", "br", "col", "embed", "hr", "img", "link", "meta", "param", "source", "track", "wbr"].includes(tag)) {
+    return createElement(tag, props);
+  }
   const children = childrenOf(node);
   if (tag === "table") {
     return createElement(

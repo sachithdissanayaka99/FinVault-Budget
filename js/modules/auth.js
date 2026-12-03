@@ -77,7 +77,7 @@ async function enterWorkspace() {
   try {
     await refreshLoanNotifications();
   } catch (error) {
-    showToast(`Workspace opened, but reminders could not be saved: ${error.message}`);
+    showToast(`Workspace opened, but payment reminders could not be saved: ${error.message}`);
   }
   renderAllUserViews();
   startLoanNotificationMonitor();

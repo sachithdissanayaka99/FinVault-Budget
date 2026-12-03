@@ -2,6 +2,7 @@ import { currentYM, state } from "../state.js";
 import { closeDrawer } from "../ui/drawer.js";
 import { showToast } from "../ui/toast.js";
 import { fmt, todayStr } from "./utils.js";
+import { getIncomeProjection } from "./cashflow.js";
 
 function exportPdf(reportType) {
     closeDrawer();
@@ -30,9 +31,10 @@ function exportPdf(reportType) {
         `Period: ${ym}`
       );
 
-      const mSals = state.db.salaries.filter(s => s.Month === ym);
+      const projection = getIncomeProjection(state.db.salaries, ym);
+      const mSals = projection.sources;
       const mAllocs = state.db.allocations.filter(a => a.Month === ym);
-      const totSal = mSals.reduce((s, r) => s + Number(r.Amount || 0), 0);
+      const totSal = projection.projected;
       const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
       const savActual = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
 
@@ -43,9 +45,9 @@ function exportPdf(reportType) {
 
       doc.autoTable({
         startY: y,
-        head: [["Source", "Date", "Amount", "Notes"]],
+        head: [["Source", "Starts", "Monthly Projection", "Notes"]],
         body: mSals.length
-          ? mSals.map(s => [s.Source_Name, s.Date, fmt(s.Amount), s.Notes || "-"])
+          ? mSals.map(({ income, projected }) => [income.Source_Name, income.Date, fmt(projected), income.Notes || "-"])
           : [["No income entries recorded", "-", "0.00", "-"]],
         foot: [["Total Income", "", fmt(totSal), ""]],
         theme: "grid",

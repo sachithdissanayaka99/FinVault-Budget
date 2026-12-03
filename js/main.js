@@ -1,5 +1,5 @@
 import { exportPdf } from "./core/pdf-export.js";
-import { reconcileLoanNotifications } from "./core/loan-notifications.js";
+import { reconcileWorkspaceNotifications } from "./core/loan-notifications.js";
 import { commitDatabase } from "./db/github-client.js";
 import {
   cancelWorkspaceMigration,
@@ -14,8 +14,8 @@ import { downloadDatabaseBackup, openDatabaseBackups } from "./modules/backups.j
 import { confirmInstallmentDone, deleteLoan, deleteLoanPayment, openLoanModal, openPayInstallmentModal, renderLoansView, saveLoanForm } from "./modules/loans.js";
 import { applyPartialExpense, deleteOccExpense, deleteOccasion, openExecuteExpenseModal, openOccExpenseModal, openOccasionModal, renderOccasionsView, saveOccExpenseForm, saveOccasionForm } from "./modules/occasions.js";
 import { renderOverviewView } from "./modules/overview.js";
-import { clearAllLoanNotifications, clearLoanNotification, openNotifications, renderNotificationBadge } from "./modules/notifications.js";
-import { changeActiveMonth, deleteAlloc, deleteHistory, deleteSalary, openAllocModal, openCloseMonthModal, openSalaryModal, renderExpensesView, renderSalaryView, saveAllocForm, saveMonthHistory, saveSalaryForm } from "./modules/salary.js";
+import { clearAllLoanNotifications, clearLoanNotification, openNotifications, openNotificationPayment, renderNotificationBadge } from "./modules/notifications.js";
+import { changeActiveMonth, deleteAlloc, deleteSalary, openAllocationPayment, saveAllocationPayment, openAllocModal, openSalaryModal, renderExpensesView, renderSalaryView, saveAllocForm, saveSalaryForm } from "./modules/salary.js";
 import { currentYM, state } from "./state.js";
 import { closeDrawer, openDrawer } from "./ui/drawer.js";
 import { closeModal } from "./ui/modal.js";
@@ -27,7 +27,7 @@ let loanNotificationsDirty = false;
 let lastNotificationMonitorError = "";
 
 function reconcileNotificationsInMemory() {
-    const result = reconcileLoanNotifications(state.db.loans, state.db.loanNotifications);
+    const result = reconcileWorkspaceNotifications(state.db);
     if (result.changed) {
       state.db.loanNotifications = result.notifications;
       loanNotificationsDirty = true;
@@ -52,7 +52,7 @@ function startLoanNotificationMonitor() {
         lastNotificationMonitorError = "";
       }).catch(error => {
         if (error.message !== lastNotificationMonitorError) {
-          showToast(`Loan reminder update failed: ${error.message}`);
+          showToast(`Payment reminder update failed: ${error.message}`);
           lastNotificationMonitorError = error.message;
         }
       });
@@ -78,6 +78,8 @@ async function persistAndRender(commitMsg, domain) {
         await commitDatabase("loans");
         loanNotificationsDirty = false;
       }
+      renderAllUserViews();
+      updateChatBadge();
       showToast("Saved");
     } catch (e) {
       showToast(`Error: ${e.message}`);
@@ -106,7 +108,6 @@ Object.assign(window, {
   confirmInstallmentDone,
   deleteAlloc,
   deleteChatMessage,
-  deleteHistory,
   deleteLoan,
   deleteLoanPayment,
   deleteOccExpense,
@@ -119,8 +120,9 @@ Object.assign(window, {
   handleLogin,
   logout,
   openAllocModal,
+  openAllocationPayment,
+  saveAllocationPayment,
   openChatDrawer,
-  openCloseMonthModal,
   openDrawer,
   openDatabaseBackups,
   openExecuteExpenseModal,
@@ -129,6 +131,7 @@ Object.assign(window, {
   openOccasionModal,
   openPayInstallmentModal,
   openNotifications,
+  openNotificationPayment,
   clearLoanNotification,
   clearAllLoanNotifications,
   openAccessTokenModal,
@@ -137,7 +140,6 @@ Object.assign(window, {
   renderSalaryView,
   saveAllocForm,
   saveLoanForm,
-  saveMonthHistory,
   saveOccExpenseForm,
   saveOccasionForm,
   saveSalaryForm,

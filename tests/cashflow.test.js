@@ -26,3 +26,16 @@ test("daily, monthly, yearly, one-time, and legacy income use their start date",
   assert.equal(getIncomeOccurrenceCount({ Amount: 10, Date: "2025-12-31" }, "2026-01"), 0);
   assert.equal(getIncomeOccurrenceCount({ Amount: 10, Date: "2026-01-05" }, "2026-01"), 1);
 });
+
+test("income saved with old select labels still calculates correctly", () => {
+  assert.equal(getIncomeOccurrenceCount({ Date: "2026-01-01", Frequency: "One-time" }, "2026-01"), 1);
+  assert.equal(getIncomeOccurrenceCount({ Date: "2026-01-01", Frequency: "Every minute" }, "2026-01"), 31 * 24 * 60);
+});
+
+test("minute income accrues on refresh and each month's totals exclude previous months", () => {
+  const income = { Amount: 2, Date: "2026-01-31T23:58", Frequency: "minute" };
+  assert.equal(getIncomeProjection([income], "2026-01", new Date("2026-01-31T23:58")).accrued, 2);
+  assert.equal(getIncomeProjection([income], "2026-01", new Date("2026-01-31T23:59")).accrued, 4);
+  assert.equal(getIncomeProjection([income], "2026-02", new Date("2026-02-01T00:02")).accrued, 6);
+  assert.equal(getIncomeProjection([income], "2026-02", new Date("2026-01-31T23:59")).accrued, 0);
+});

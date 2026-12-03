@@ -1,4 +1,3 @@
-import { getLoanDueStatus } from "../core/payment-schedule.js";
 import {
   clearAllLoanNotifications as clearAll,
   clearLoanNotification as clearOne,
@@ -26,25 +25,43 @@ function renderNotificationList() {
     .filter(notification => !notification.Cleared_At)
     .sort((a, b) => String(b.Created_At).localeCompare(String(a.Created_At)));
 
-  if (!active.length) return `<div class="empty-state">You're all caught up. New due loan payments will appear here.</div>`;
+  if (!active.length) return `<div class="empty-state">You're all caught up. Due loan, expense, and occasion payments will appear here.</div>`;
 
   return active.map(notification => {
-    const loan = state.db.loans.find(item => item.Loan_ID === notification.Loan_ID);
-    const status = loan ? getLoanDueStatus(loan).status : "Resolved";
-    const title = status === "Overdue" ? "Loan payment overdue" : "Loan payment reminder";
-    const detail = loan
-      ? `${loan.Loan_Name} - ${fmt(loan.Installment_Amount)} was due ${notification.Due_Date.replace("T", " ")}.`
-      : `The scheduled loan payment due ${notification.Due_Date.replace("T", " ")} is no longer active.`;
+    const type = notification.Task_Type || "loan";
+    const id = notification.Task_ID || notification.Loan_ID;
+    const loan = type === "loan" ? state.db.loans.find(item => item.Loan_ID === id) : null;
+    const allocation = type === "allocation" ? state.db.allocations.find(item => item.ID === id) : null;
+    const expense = type === "occasionExpense" ? state.db.occasionExpenses.find(item => item.Expense_ID === id) : null;
+    const occasion = type === "occasion" ? state.db.occasions.find(item => item.Occasion_ID === id) : null;
+    const name = loan?.Loan_Name || allocation?.Category_Name || expense?.Item_Name || occasion?.Occasion_Name || "Payment";
+    const amount = loan ? Math.min(Number(loan.Total_Amount) - Number(loan.Amount_Paid || 0), Number(loan.Installment_Amount) - Number(loan.Current_Installment_Paid || 0))
+      : allocation ? Number(allocation.Allocated_Amount) - Number(allocation.Actual_Used || 0)
+        : expense ? Number(expense.Planned_Amount) - Number(expense.Paid_Amount || 0) : Number(occasion?.Total_Budget || 0);
+    const title = `${type === "loan" ? "Loan" : type === "allocation" ? "Expense" : "Occasion"} payment due`;
+    const detail = `${name} - ${fmt(Math.max(0, amount))} remaining, due ${notification.Due_Date.replace("T", " ")}.`;
     return `
       <article class="notification-item ${notification.Read_At ? "" : "unread"}">
         <div class="notification-copy">
           <strong>${esc(title)}</strong>
           <p>${esc(detail)}</p>
         </div>
-        <button class="btn btn-xs btn-outline" onclick="clearLoanNotification('${esc(notification.Notification_ID)}')">Clear</button>
+        <div class="actions-cell"><button class="btn btn-xs btn-success" onclick="openNotificationPayment('${esc(notification.Notification_ID)}')">${occasion ? "Plan expenses" : "Pay / Partial"}</button>
+        <button class="btn btn-xs btn-outline" onclick="clearLoanNotification('${esc(notification.Notification_ID)}')">Clear</button></div>
       </article>
     `;
   }).join("");
+}
+
+function openNotificationPayment(id) {
+  const notification = state.db.loanNotifications.find(item => item.Notification_ID === id);
+  if (!notification) return;
+  const taskId = notification.Task_ID || notification.Loan_ID;
+  const type = notification.Task_Type || "loan";
+  if (type === "allocation") window.openAllocationPayment(taskId);
+  else if (type === "occasionExpense") window.openExecuteExpenseModal(taskId, "partial");
+  else if (type === "occasion") window.openOccExpenseModal(taskId);
+  else window.openPayInstallmentModal(taskId);
 }
 
 async function saveNotificationChanges() {
@@ -89,5 +106,6 @@ export {
   openNotifications,
   clearLoanNotification,
   clearAllLoanNotifications,
-  renderNotificationBadge
+  renderNotificationBadge,
+  openNotificationPayment
 };

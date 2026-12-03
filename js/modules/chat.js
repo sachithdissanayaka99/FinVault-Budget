@@ -3,6 +3,14 @@ import { commitDatabase, fetchDatabase } from "../db/github-client.js";
 import { state } from "../state.js";
 import { showToast } from "../ui/toast.js";
 
+let pendingNotesOperation = Promise.resolve();
+
+function queueNotesOperation(action) {
+    const operation = pendingNotesOperation.then(action, action);
+    pendingNotesOperation = operation;
+    return operation;
+  }
+
 function updateChatBadge() {
     const badge = document.getElementById("chatCountBadge");
     const count = state.db.chatMessages.length;
@@ -26,41 +34,33 @@ function closeChatDrawer() {
   }
 
 async function refreshChatMessages(silent = false) {
-    try {
-      await fetchDatabase("chat");
-      renderChatMessages();
-      updateChatBadge();
-      if (!silent) showToast("Messages updated");
-    } catch (_) {
-      if (!silent) showToast("Unable to refresh messages");
-    }
+    return queueNotesOperation(async () => {
+      try {
+        await fetchDatabase("chat");
+        renderChatMessages();
+        updateChatBadge();
+        if (!silent) showToast("Notes updated");
+      } catch (error) {
+        showToast(`Unable to refresh notes: ${error.message}`);
+      }
+    });
   }
 
 function renderChatMessages() {
     const container = document.getElementById("chatMessagesList");
     if (!state.db.chatMessages.length) {
-      container.innerHTML = `<div class="empty-state" style="margin:auto;">No messages yet. Start a conversation with your team.</div>`;
+      container.innerHTML = `<div class="empty-state" style="margin:auto;">No notes yet. Save ideas, reminders, or financial references here.</div>`;
       return;
     }
 
-    const myUser = String(state.currentSession?.username || "").toLowerCase();
-
     container.innerHTML = state.db.chatMessages.map(m => {
-      const isMine = String(m.Sender_Username || "").toLowerCase() === myUser;
-      const senderDisplay = isMine
-        ? `You (${esc(m.Sender_Username)})`
-        : `${esc(m.Sender_Name || m.Sender_Username)} (@${esc(m.Sender_Username)})`;
-
       return `
-        <div class="chat-msg-row ${isMine ? "mine" : "theirs"}">
-          <div class="chat-sender">${senderDisplay}</div>
+        <div class="chat-msg-row theirs">
           <div class="chat-bubble">${esc(m.Message_Text)}</div>
           <div class="chat-meta">
             <span>${esc(m.Timestamp)}${m.Edited === "Yes" ? " (edited)" : ""}</span>
-            ${isMine ? `
               <button type="button" class="chat-link-btn" onclick="startEditChat('${m.Message_ID}')">Edit</button>
               <button type="button" class="chat-link-btn del" onclick="deleteChatMessage('${m.Message_ID}')">Delete</button>
-            ` : ""}
           </div>
         </div>
       `;
@@ -93,56 +93,65 @@ async function handleChatSubmit(e) {
     if (!text || !state.currentSession) return;
 
     btn.disabled = true;
+    const editingMessageId = state.editingMessageId;
+    return queueNotesOperation(async () => {
+      const previousNotes = state.db.chatMessages.map(note => ({ ...note }));
 
-    try {
-      // Pull latest workbook before writing to avoid overwriting concurrent edits
-      await fetchDatabase("chat");
-
-      if (state.editingMessageId) {
-        const target = state.db.chatMessages.find(m => m.Message_ID === state.editingMessageId);
-        if (target && String(target.Sender_Username).toLowerCase() === state.currentSession.username.toLowerCase()) {
+      try {
+        if (editingMessageId) {
+          const target = state.db.chatMessages.find(m => m.Message_ID === editingMessageId);
+          if (!target) throw new Error("This note was removed on another device. Copy your text and refresh notes.");
           target.Message_Text = text;
           target.Edited = "Yes";
+          await commitDatabase("chat");
+          if (input.value.trim() === text && state.editingMessageId === editingMessageId) cancelEditChat();
+          renderChatMessages();
+          showToast("Note updated");
+        } else {
+          state.db.chatMessages.push({
+            Message_ID: uid("MSG"),
+            Sender_Username: state.currentSession.username,
+            Sender_Name: state.currentSession.fullName || state.currentSession.username,
+            Message_Text: text,
+            Timestamp: nowTimestamp(),
+            Edited: ""
+          });
+          await commitDatabase("chat");
+          if (input.value.trim() === text && !state.editingMessageId) input.value = "";
+          renderChatMessages();
+          updateChatBadge();
+          showToast("Note saved");
         }
-        cancelEditChat();
-        renderChatMessages();
-        await commitDatabase("chat");
-        showToast("Message updated");
-      } else {
-        state.db.chatMessages.push({
-          Message_ID: uid("MSG"),
-          Sender_Username: state.currentSession.username,
-          Sender_Name: state.currentSession.fullName || state.currentSession.username,
-          Message_Text: text,
-          Timestamp: nowTimestamp(),
-          Edited: ""
-        });
-        input.value = "";
+      } catch (err) {
+        state.db.chatMessages = previousNotes;
         renderChatMessages();
         updateChatBadge();
-        await commitDatabase("chat");
+        showToast(`Error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        input.focus();
       }
-    } catch (err) {
-      showToast(`Error: ${err.message}`);
-    } finally {
-      btn.disabled = false;
-      input.focus();
-    }
+    });
   }
 
 async function deleteChatMessage(msgId) {
-    if (!confirm("Delete this message?")) return;
-    try {
-      await fetchDatabase("chat");
-      state.db.chatMessages = state.db.chatMessages.filter(m => m.Message_ID !== msgId);
-      if (state.editingMessageId === msgId) cancelEditChat();
-      renderChatMessages();
-      updateChatBadge();
-      await commitDatabase("chat");
-      showToast("Message deleted");
-    } catch (err) {
-      showToast(`Error: ${err.message}`);
-    }
+    if (!confirm("Delete this note?")) return;
+    return queueNotesOperation(async () => {
+      const previousNotes = state.db.chatMessages.map(note => ({ ...note }));
+      try {
+        state.db.chatMessages = state.db.chatMessages.filter(m => m.Message_ID !== msgId);
+        if (state.editingMessageId === msgId) cancelEditChat();
+        renderChatMessages();
+        updateChatBadge();
+        await commitDatabase("chat");
+        showToast("Note deleted");
+      } catch (err) {
+        state.db.chatMessages = previousNotes;
+        renderChatMessages();
+        updateChatBadge();
+        showToast(`Error: ${err.message}`);
+      }
+    });
   }
 
 export { updateChatBadge, openChatDrawer, closeChatDrawer, refreshChatMessages, renderChatMessages, startEditChat, cancelEditChat, handleChatSubmit, deleteChatMessage };

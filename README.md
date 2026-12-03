@@ -41,31 +41,36 @@ If an encrypted workbook is missing while the workspace key exists, sign-in recr
 
 The old plaintext `budget_database.xlsx` is not migrated or overwritten. If it exists, back it up and resolve it before setting up the encrypted workbooks.
 
-## Deployment resets and backup downloads
+## Deployments and backup downloads
 
-**Every new deployed code revision starts an empty financial workspace.** The first successful sign-in performs the reset, not the build: the browser needs the unlocked encryption key to create new encrypted workbooks. Do not delete database files manually before deployment.
+**Deployments preserve all existing databases and records.** There is no automatic archive, move, or reset on deployment or sign-in.
 
-- The Pages workflow embeds its commit SHA as `VITE_WORKSPACE_VERSION`. Local development without this variable does not reset data. Redeploying the same revision does not reset it again.
-- Before resetting, the app archives every existing `data/*.xlsx` file (including custom-module workbooks) and copies `data/.vault.json` under `backups/<timestamp>-<version>/data/`. The current encrypted key remains in place so the same password continues to work.
-- Archiving, the dated backup index, the deployment marker, and all six new empty standard workbooks are committed atomically. A concurrent GitHub update causes a bounded retry from the latest commit, never a force push. If archiving fails, sign-in stops without resetting data.
-- Existing custom-module definitions and rows are archived, not copied into the new workspace. Already-open sessions cannot save into a workspace reset by a newer deployment; reload and sign in to use the fresh workspace.
-- Changes only under `data/` or `backups/` do not trigger Pages deployments. This prevents a save/reset/deployment loop.
-- Open **Menu → Database backups** after sign-in. Download each original encrypted Excel/key file, or download a JSON bundle containing all files as base64 plus the archive manifest. These are encrypted backups, not plaintext spreadsheets. Keep the password/token that protected the key at backup time. There is no automatic backup deletion or in-app restore.
+- Sign-in loads existing encrypted workbooks and creates only missing databases. If you manually delete or move a workbook into backups, only that absent workbook is recreated empty; available workbooks are not overwritten. Keep `data/.vault.json` in place to preserve access to the encryption key.
+- Previously created, indexed backups remain available under **Menu → Database backups**. Download individual encrypted Excel/key files or a JSON bundle containing all archived files and their manifest. Keep the password/token that protected the key at backup time. There is no automatic backup deletion or in-app restore; manually moved files are not automatically added to the backup index.
+- Changes only under `data/` or `backups/` do not trigger Pages deployments.
 
-The sign-in token needs repository **Contents: Read and write** permission, including permission to update the default branch. Branch protection that disallows these writes must be resolved before a deployment reset can proceed. Backups have the repository's visibility; use a private data repository when appropriate. Download important backups to another device as well.
+The sign-in token needs repository **Contents: Read and write** permission to save records and recreate missing files. Backups have the repository's visibility; use a private data repository when appropriate. Download important backups to another device as well.
 
-If a workbook is deleted outside the app during a session, a save recreates it from that session's current in-memory records, provided the deployment has not changed. This does not recover records that were never loaded. Normal independent edits still merge; incompatible edits stop rather than silently overwrite data.
+If a workbook is deleted outside the app during a session, a save recreates it from that session's current in-memory records. This does not recover records that were never loaded. Normal independent edits still merge; incompatible edits stop rather than silently overwrite data.
 
 ## Planning behavior
 
 - Income entries can be one-time, every minute, hourly, daily, monthly, or yearly. Forecasts count scheduled receipts in the selected calendar month; the accrued figure is an estimate based on the device's current time, not a bank-confirmed balance.
-- Allocations and contributions are managed in **Expenses**. New or edited allocations are checked against projected income after existing allocations, scheduled loan payments, and occasion budgets.
-- Loan schedules support minute, hour, day, and month intervals. Due status uses the browser's local time, and recorded payments appear in the loan payment history.
-- Occasion payments are stored with their payment date and month so an early payment reduces the remaining event budget in its due month. Avoid entering the same cost as both an allocation and an occasion or loan commitment.
+- All income sources remain editable in **Salary**, including sources with no receipts in the selected month. Accrued totals count only receipts in that calendar month up to the device's current time; refresh to recalculate. The first receipt is at the configured start time.
+- Recurring income continues across months without archiving or saving monthly snapshots. Salary no longer has Archive Month, Save Snapshot, or manual history-editing controls; existing historical records are retained in the workbook and overview.
+- Allocations and contributions are managed in **Expenses**, with custom expense types, optional sub-types and due dates. Payment status is calculated from the actual paid amount; **Pay / Partial** records a full or partial contribution.
+- Income, expense, loan and occasion changes are checked against the relevant monthly income forecast. A red warning requires explicit **Save anyway** confirmation for a plan that increases an over-budget amount; actual payments can still be recorded.
+- The month selectors in Salary, Expenses, Occasions and Loans share one planning period and refresh all views. Forecasts use recurring income, allocations, outstanding scheduled installments and occasion item deadlines, plus payments already made in the month.
+- Loan schedules support minute, hour, day, and month intervals. Partial payments retain the installment's due date until fully paid, and late payments never skip unpaid installments. Forecasts stop at payoff and cap the final installment to the remaining balance. Revert payments in reverse recording order to restore their exact prior balance and due date.
+- Occasion payments are stored with their payment date and month. Itemized expenses reserve their own due month; the unassigned portion of the occasion budget reserves its event month. Early payments reduce later obligations, but payments made in a due month do not release that month's reserved funds. Avoid entering the same cost as both an allocation and a separate occasion or loan commitment.
+
+## Workspace notes
+
+The floating bottom-right button opens **Workspace Notes**, with multiline notes, edit, delete, and refresh. Existing messages remain available as notes. Notes continue to use the encrypted `data/chat.xlsx` workbook for backwards compatibility; no plaintext note storage or data migration is required.
 
 ## Email reminders
 
-The app has an in-app loan reminder center. It checks schedules when the workspace opens and while it remains open, shows unread reminders on the bell, and clears a reminder after its payment is recorded. Read or clear reminders from the notification center. These are not email or operating-system notifications, and do not run while the app is closed.
+The app has an in-app payment reminder center for loans, allocation deadlines, and occasion expense deadlines. It checks schedules when the workspace opens and once per minute while open, shows unread reminders on the bell, and clears a reminder after full payment. Partial payments leave it active. Select **Pay / Partial** from a reminder to record a payment; read or dismiss reminders without marking the underlying task paid. Date-only legacy deadlines use 23:59 local time. These are not email or operating-system notifications, and do not run while the app is closed.
 
 Automatic email reminders are not currently available. GitHub Pages only serves the app while a user visits it, so browser-side JavaScript cannot reliably send reminders when the app is closed or the device is offline. Reliable scheduled email needs a separate background service and an email provider; adding a browser-only email client would provide best-effort reminders, not dependable delivery.
 

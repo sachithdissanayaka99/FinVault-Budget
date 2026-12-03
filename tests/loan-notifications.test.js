@@ -5,7 +5,8 @@ import {
   clearLoanNotification,
   countUnreadLoanNotifications,
   markLoanNotificationsRead,
-  reconcileLoanNotifications
+  reconcileLoanNotifications,
+  reconcileWorkspaceNotifications
 } from "../js/core/loan-notifications.js";
 
 const now = new Date(2026, 0, 10, 12, 0);
@@ -79,4 +80,27 @@ test("opening and clearing notifications updates unread and active state", () =>
   assert.ok(cleared.notifications[0].Cleared_At);
   assert.equal(cleared.notifications[0].Clear_Reason, "dismissed");
   assert.ok(clearAllLoanNotifications(created, now).notifications[0].Cleared_At);
+});
+
+test("expense and occasion deadlines create reminders that remain active after partial payment", () => {
+  const db = {
+    loans: [], loanNotifications: [],
+    allocations: [{ ID: "allocation", Due_Date: "2026-01-10T09:00", Allocated_Amount: 100, Actual_Used: 0 }],
+    occasions: [{ Occasion_ID: "trip", Status: "Active", Event_Date: "2026-01-10" }],
+    occasionExpenses: [{ Expense_ID: "hotel", Occasion_ID: "trip", Due_Date: "2026-01-10T09:00", Planned_Amount: 200, Paid_Amount: 0 }]
+  };
+  const created = reconcileWorkspaceNotifications(db, now);
+  assert.deepEqual(created.notifications.map(item => item.Task_Type), ["allocation", "occasionExpense"]);
+  db.loanNotifications = created.notifications;
+  db.allocations[0].Actual_Used = 50;
+  db.occasionExpenses[0].Paid_Amount = 100;
+  assert.equal(reconcileWorkspaceNotifications(db, now).changed, false);
+  db.allocations[0].Actual_Used = 100;
+  db.occasionExpenses[0].Paid_Amount = 200;
+  const completed = reconcileWorkspaceNotifications(db, now);
+  assert.equal(completed.notifications.filter(item => !item.Cleared_At).length, 0);
+  db.loanNotifications = completed.notifications;
+  db.allocations[0].Actual_Used = 0;
+  const reopened = reconcileWorkspaceNotifications(db, now);
+  assert.equal(reopened.notifications.filter(item => !item.Cleared_At).length, 1);
 });

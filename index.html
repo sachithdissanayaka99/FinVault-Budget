@@ -109,7 +109,6 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
             Monthly Achievement Log
           </h2>
-          <button class="btn btn-xs btn-outline" onclick="goTab('salary')">View All</button>
         </div>
         <div class="table-wrap" id="ovHistoryTable"></div>
       </div>
@@ -122,7 +121,6 @@
           <span style="font-size:0.8rem; font-weight:700; color:var(--slate-700);">Period</span>
           <input type="month" id="activeMonth" onchange="changeActiveMonth(this.value)" />
         </div>
-        <button class="btn btn-success btn-xs" onclick="openCloseMonthModal()">Archive Month</button>
       </div>
 
       <div class="kpi-grid" id="salKpis"></div>
@@ -135,13 +133,6 @@
         <div class="table-wrap" id="salariesTable"></div>
       </div>
 
-      <div class="card">
-        <div class="card-hdr">
-          <h2>Monthly History</h2>
-          <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal()">Save Snapshot</button>
-        </div>
-        <div class="table-wrap" id="historyTable"></div>
-      </div>
     </section>
 
     <!-- EXPENSES & ALLOCATIONS TAB -->
@@ -165,6 +156,7 @@
 
     <!-- OCCASION EXPENSE PLANNER TAB -->
     <section id="view-occasions" class="view">
+      <div class="month-bar"><label for="occasionMonth">Forecast month</label><input type="month" id="occasionMonth" onchange="changeActiveMonth(this.value)" /></div>
       <div class="kpi-grid" id="occKpis"></div>
 
       <div class="card">
@@ -178,6 +170,7 @@
 
     <!-- LOANS & INSTALLMENTS TAB -->
     <section id="view-loans" class="view">
+      <div class="month-bar"><label for="loanMonth">Forecast month</label><input type="month" id="loanMonth" onchange="changeActiveMonth(this.value)" /></div>
       <div class="kpi-grid" id="loanKpis"></div>
 
       <div class="card">
@@ -223,15 +216,15 @@
   </nav>
 </div>
 
-<!-- FLOATING BOTTOM-RIGHT CHAT ICON BUTTON -->
-<button id="chatFab" class="chat-fab hidden" onclick="openChatDrawer()" aria-label="Workspace Chat">
+<!-- FLOATING BOTTOM-RIGHT NOTES BUTTON -->
+<button id="chatFab" class="chat-fab hidden" onclick="openChatDrawer()" aria-label="Workspace Notes">
   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+    <path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"></path>
   </svg>
   <span id="chatCountBadge" class="chat-fab-badge hidden">0</span>
 </button>
 
-<!-- TEAM CHAT DRAWER -->
+<!-- WORKSPACE NOTES DRAWER -->
 <div class="chat-backdrop" id="chatBackdrop" onclick="if(event.target===this) closeChatDrawer()">
   <div class="chat-panel">
     <div class="chat-hdr">
@@ -239,16 +232,16 @@
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
-        <span>Workspace Channel</span>
+        <span>Workspace Notes</span>
       </div>
       <div class="chat-hdr-actions">
-        <button class="chat-hdr-btn" onclick="refreshChatMessages()" aria-label="Refresh Messages" title="Refresh">
+        <button class="chat-hdr-btn" onclick="refreshChatMessages()" aria-label="Refresh Notes" title="Refresh">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
           </svg>
         </button>
-        <button class="chat-hdr-btn" onclick="closeChatDrawer()" aria-label="Close Chat">
+        <button class="chat-hdr-btn" onclick="closeChatDrawer()" aria-label="Close Notes">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -260,16 +253,15 @@
     <div class="chat-feed" id="chatMessagesList"></div>
 
     <div id="chatEditIndicator" class="chat-edit-bar hidden">
-      <span>Editing message</span>
+      <span>Editing note</span>
       <button class="chat-link-btn del" onclick="cancelEditChat()">Cancel</button>
     </div>
 
     <form class="chat-composer" onsubmit="handleChatSubmit(event)">
-      <input type="text" id="chatInput" placeholder="Write a message..." autocomplete="off" required />
-      <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send Message">
+      <textarea id="chatInput" rows="3" placeholder="Write a note..." aria-label="Note" required></textarea>
+      <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Save Note">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          <path d="m5 12 4 4L19 6"></path>
         </svg>
       </button>
     </form>

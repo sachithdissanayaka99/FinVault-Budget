@@ -1,5 +1,5 @@
 import { getIncomeProjection } from "./cashflow.js";
-import { getLoanScheduleCount } from "./payment-schedule.js";
+import { getLoanScheduledAmount } from "./payment-schedule.js";
 
 function sumMonthLoanPayments(payments, loanId, month) {
   return payments
@@ -17,26 +17,17 @@ function getMonthlyBudget(db, month, excludeAllocationId = "") {
     Number(allocation.Actual_Used || 0)
   ), 0);
 
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const loanCommitments = db.loans.reduce((sum, loan) => {
-    const scheduled = getLoanScheduleCount(loan, month) * Number(loan.Installment_Amount || 0);
+    const scheduled = getLoanScheduledAmount(loan, month, month === currentMonth);
     const paid = sumMonthLoanPayments(db.loanPayments, loan.Loan_ID, month);
-    return sum + Math.max(scheduled, paid);
+    return sum + scheduled + paid;
   }, 0);
 
   const occasionCommitments = db.occasions.reduce((sum, occasion) => {
     if (!occasion.Event_Date) return sum;
-    const dueMonth = String(occasion.Event_Date).slice(0, 7);
-    const paid = db.occasionExpenses
-      .filter(expense => expense.Occasion_ID === occasion.Occasion_ID)
-      .reduce((expenseSum, expense) => expenseSum + Number(expense.Paid_Amount || 0), 0);
-    const paidThisMonth = (db.occasionPayments || [])
-      .filter(payment => payment.Occasion_ID === occasion.Occasion_ID && payment.Month === month)
-      .reduce((paymentSum, payment) => paymentSum + Number(payment.Amount_Paid || 0), 0);
-    const remaining = Math.max(0, Number(occasion.Total_Budget || 0) - paid);
-    if (dueMonth > month || (occasion.Status === "Completed" && dueMonth < month)) {
-      return sum + paidThisMonth;
-    }
-    return sum + Math.max(remaining, paidThisMonth);
+    return sum + getOccasionMonthlyCommitment(db, occasion, month, currentMonth);
   }, 0);
 
   const commitments = allocated + loanCommitments + occasionCommitments;
@@ -48,8 +39,26 @@ function getMonthlyBudget(db, month, excludeAllocationId = "") {
     loanCommitments,
     occasionCommitments,
     commitments,
-    available: projectedIncome.projected - commitments
+    available: Math.round((projectedIncome.projected - commitments) * 100) / 100
   };
 }
 
-export { getMonthlyBudget };
+function getOccasionMonthlyCommitment(db, occasion, month, currentMonth) {
+  const items = db.occasionExpenses.filter(expense => expense.Occasion_ID === occasion.Occasion_ID);
+  const planned = items.reduce((sum, expense) => sum + Math.max(Number(expense.Planned_Amount || 0), Number(expense.Paid_Amount || 0)), 0);
+  const reservesInMonth = date => {
+    const dueMonth = String(date || occasion.Event_Date).slice(0, 7);
+    return dueMonth === month || (month === currentMonth && dueMonth < month);
+  };
+  const active = occasion.Status !== "Completed" && occasion.Status !== "On Hold";
+  const unassigned = active && reservesInMonth(occasion.Event_Date)
+    ? Math.max(0, Number(occasion.Total_Budget || 0) - planned) : 0;
+  const unpaid = active ? items.filter(expense => reservesInMonth(expense.Due_Date))
+    .reduce((sum, expense) => sum + Math.max(0, Number(expense.Planned_Amount || 0) - Number(expense.Paid_Amount || 0)), 0) : 0;
+  const paidThisMonth = (db.occasionPayments || [])
+    .filter(payment => payment.Occasion_ID === occasion.Occasion_ID && payment.Month === month)
+    .reduce((sum, payment) => sum + Number(payment.Amount_Paid || 0), 0);
+  return Math.round((unassigned + unpaid + paidThisMonth) * 100) / 100;
+}
+
+export { getMonthlyBudget, getOccasionMonthlyCommitment };

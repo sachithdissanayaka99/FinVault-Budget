@@ -21,12 +21,17 @@ function setWorkspaceGeneration(generation) {
   workspaceGeneration = generation;
 }
 
+async function trackWorkspaceGeneration() {
+  const file = await getFile(DEPLOYMENT_PATH);
+  setWorkspaceGeneration(file ? JSON.parse(decodeBase64Text(file.content)).version : null);
+}
+
 async function assertWorkspaceGeneration() {
   if (workspaceGeneration === undefined) return;
   const file = await getFile(DEPLOYMENT_PATH);
   const generation = file ? JSON.parse(decodeBase64Text(file.content)).version : null;
   if (generation !== workspaceGeneration) {
-    const error = new Error("A new deployment has started a fresh workspace. Your previous databases are in Database backups. Reload and sign in before making more changes.");
+    const error = new Error("The workspace databases were replaced by another session. Reload and sign in before making more changes.");
     error.code = "WORKSPACE_REPLACED";
     throw error;
   }
@@ -464,5 +469,6 @@ export {
   resetDatabaseTracking,
   repositoryJson,
   setWorkspaceGeneration,
+  trackWorkspaceGeneration,
   DEPLOYMENT_PATH
 };

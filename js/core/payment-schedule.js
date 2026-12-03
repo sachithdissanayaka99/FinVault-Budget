@@ -1,4 +1,4 @@
-import { getIncomeOccurrenceCount } from "./cashflow.js";
+import { normalizeFrequency } from "./cashflow.js";
 
 function getLoanDueDate(loan) {
   const date = String(loan.Next_Due_Date || "");
@@ -10,7 +10,7 @@ function getLoanDueDate(loan) {
 function getLoanSchedule(loan) {
   return {
     due: getLoanDueDate(loan),
-    frequency: String(loan.Payment_Frequency || "monthly").toLowerCase(),
+    frequency: normalizeFrequency(loan.Payment_Frequency || "monthly"),
     interval: Number(loan.Payment_Interval || 1),
     anchorDay: Number(loan.Payment_Anchor_Day || String(loan.Next_Due_Date || "").slice(8, 10)) || 1
   };
@@ -25,29 +25,61 @@ function getLoanDueStatus(loan, now = new Date()) {
 }
 
 function getLoanScheduleCount(loan, month, cutoff = null) {
-  if (loan.Status === "Settled") return 0;
-  const schedule = getLoanSchedule(loan);
-  if (!schedule.due || !Number.isSafeInteger(schedule.interval) || schedule.interval < 1) return 0;
-  const remainingPrincipal = Math.max(0, Number(loan.Total_Amount || 0) - Number(loan.Amount_Paid || 0));
-  if (!remainingPrincipal) return 0;
-  if (schedule.frequency === "monthly") {
-    const [targetYear, targetMonth] = month.split("-").map(Number);
-    const monthOffset = (targetYear - schedule.due.getFullYear()) * 12 + targetMonth - 1 - schedule.due.getMonth();
-    if (monthOffset < 0 || monthOffset % schedule.interval !== 0) return 0;
-    const occurrence = monthlyOccurrence(schedule.due, monthOffset, schedule.anchorDay);
-    const monthEnd = new Date(targetYear, targetMonth, 0, 23, 59, 59, 999);
-    if (occurrence < schedule.due || occurrence > monthEnd || (cutoff && occurrence > cutoff)) return 0;
-    const remainingInstallments = Math.ceil(remainingPrincipal / Math.max(1, Number(loan.Installment_Amount || remainingPrincipal)));
-    return Math.min(1, remainingInstallments);
+  const { before, through, slots } = loanMonthOccurrences(loan, month, cutoff);
+  return Math.max(0, Math.min(slots, through) - Math.min(slots, before));
+}
+
+function occurrencesThrough(schedule, cutoff) {
+  const { due, frequency, interval, anchorDay } = schedule;
+  if (!due || cutoff < due) return 0;
+  if (frequency === "minute" || frequency === "hourly") {
+    return Math.floor((cutoff - due) / (interval * (frequency === "minute" ? 60_000 : 3_600_000))) + 1;
   }
-  const scheduledCount = getIncomeOccurrenceCount({
-    Date: `${schedule.due.getFullYear()}-${String(schedule.due.getMonth() + 1).padStart(2, "0")}-${String(schedule.due.getDate()).padStart(2, "0")}T${String(schedule.due.getHours()).padStart(2, "0")}:${String(schedule.due.getMinutes()).padStart(2, "0")}`,
-    Frequency: schedule.frequency,
-    FrequencyInterval: schedule.interval,
-    Amount: Number(loan.Installment_Amount || 0)
-  }, month, cutoff);
-  const remainingInstallments = Math.ceil(remainingPrincipal / Math.max(1, Number(loan.Installment_Amount || remainingPrincipal)));
-  return Math.min(scheduledCount, remainingInstallments);
+  if (frequency === "daily") {
+    const days = (Date.UTC(cutoff.getFullYear(), cutoff.getMonth(), cutoff.getDate()) -
+      Date.UTC(due.getFullYear(), due.getMonth(), due.getDate())) / 86_400_000;
+    let periods = Math.floor(days / interval);
+    const occurrence = new Date(due);
+    occurrence.setDate(occurrence.getDate() + periods * interval);
+    if (occurrence > cutoff) periods -= 1;
+    return Math.max(0, periods + 1);
+  }
+  if (frequency === "monthly") {
+    const months = (cutoff.getFullYear() - due.getFullYear()) * 12 + cutoff.getMonth() - due.getMonth();
+    let periods = Math.floor(months / interval);
+    if (monthlyOccurrence(due, periods * interval, anchorDay) > cutoff) periods -= 1;
+    return Math.max(0, periods + 1);
+  }
+  throw new Error(`Unsupported payment frequency: ${frequency}`);
+}
+
+function loanMonthOccurrences(loan, month, cutoff) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Invalid month.");
+  const schedule = getLoanSchedule(loan);
+  const empty = { before: 0, through: 0, slots: 0 };
+  if (loan.Status === "Settled" || !schedule.due ||
+      !Number.isSafeInteger(schedule.interval) || schedule.interval < 1) return empty;
+  const remainingPrincipal = Math.max(0, Number(loan.Total_Amount || 0) - Number(loan.Amount_Paid || 0));
+  const installment = Number(loan.Installment_Amount || 0);
+  if (!remainingPrincipal || !Number.isFinite(installment) || installment <= 0) return empty;
+  const [year, monthNumber] = month.split("-").map(Number);
+  const start = new Date(year, monthNumber - 1, 1);
+  const end = new Date(year, monthNumber, 0, 23, 59, 59, 999);
+  const through = occurrencesThrough(schedule, cutoff && cutoff < end ? cutoff : end);
+  return {
+    before: occurrencesThrough(schedule, new Date(start.getTime() - 1)),
+    through,
+    slots: Math.ceil((remainingPrincipal + Number(loan.Current_Installment_Paid || 0)) / installment)
+  };
+}
+
+function getLoanScheduledAmount(loan, month, includeOverdue = false) {
+  const { before, through } = loanMonthOccurrences(loan, month);
+  const remaining = Math.max(0, Number(loan.Total_Amount || 0) - Number(loan.Amount_Paid || 0));
+  const amountThrough = count => Math.min(remaining, Math.max(0,
+    count * Number(loan.Installment_Amount || 0) - Number(loan.Current_Installment_Paid || 0)
+  ));
+  return Math.round(Math.max(0, amountThrough(through) - (includeOverdue ? 0 : amountThrough(before))) * 100) / 100;
 }
 
 function monthlyOccurrence(due, monthOffset, anchorDay) {
@@ -64,38 +96,26 @@ function monthlyOccurrence(due, monthOffset, anchorDay) {
   );
 }
 
-function getNextDueAfterPayment(loan, paidAt) {
+function getNextDueAfterPayment(loan, periods = 1) {
   const schedule = getLoanSchedule(loan);
   if (!schedule.due) throw new Error("The loan next due date is invalid.");
-  if (!Number.isSafeInteger(schedule.interval) || schedule.interval < 1) {
+  if (!Number.isSafeInteger(schedule.interval) || schedule.interval < 1 ||
+      !Number.isSafeInteger(periods) || periods < 1) {
     throw new Error("The payment interval must be a positive whole number.");
   }
 
-  const after = paidAt > schedule.due ? paidAt : schedule.due;
   if (schedule.frequency === "minute" || schedule.frequency === "hourly") {
     const intervalMilliseconds = schedule.interval * (schedule.frequency === "minute" ? 60_000 : 3_600_000);
-    const periods = Math.floor((after.getTime() - schedule.due.getTime()) / intervalMilliseconds) + 1;
     return new Date(schedule.due.getTime() + periods * intervalMilliseconds);
   }
 
   if (schedule.frequency === "monthly") {
-    let periods = Math.max(1, Math.floor(
-      ((after.getFullYear() - schedule.due.getFullYear()) * 12 + after.getMonth() - schedule.due.getMonth()) /
-      schedule.interval
-    ));
-    let nextDue = monthlyOccurrence(schedule.due, periods * schedule.interval, schedule.anchorDay);
-    while (nextDue <= after) {
-      periods += 1;
-      nextDue = monthlyOccurrence(schedule.due, periods * schedule.interval, schedule.anchorDay);
-    }
-    return nextDue;
+    return monthlyOccurrence(schedule.due, periods * schedule.interval, schedule.anchorDay);
   }
 
   if (schedule.frequency === "daily") {
     const nextDue = new Date(schedule.due);
-    do {
-      nextDue.setDate(nextDue.getDate() + schedule.interval);
-    } while (nextDue <= after);
+    nextDue.setDate(nextDue.getDate() + periods * schedule.interval);
     return nextDue;
   }
 
@@ -112,6 +132,7 @@ export {
   getLoanDueStatus,
   getLoanSchedule,
   getLoanScheduleCount,
+  getLoanScheduledAmount,
   getNextDueAfterPayment,
   toLocalDateTimeValue
 };

@@ -15,8 +15,8 @@ async function openDatabaseBackups() {
   try {
     archives = await listBackups();
     openModal("Database backups", `
-      <p class="workspace-security-note">Each new deployment starts with empty databases after your first sign-in.
-      Previous encrypted workbooks and their encrypted key metadata are kept here, without automatic deletion.
+      <p class="workspace-security-note">Deployments preserve your existing databases.
+      Previously archived encrypted workbooks and their key metadata remain available here, without automatic deletion.
       Keep the password used at backup time to unlock an older backup.</p>
       ${archives.length ? archives.map((archive, index) => `
         <div class="card">
@@ -32,7 +32,7 @@ async function openDatabaseBackups() {
             `).join("")}
           </details>
         </div>
-      `).join("") : '<p>No deployment backups yet. Your first new-version sign-in creates one automatically.</p>'}
+      `).join("") : '<p>No indexed backups are available. Deployments do not move or reset your databases.</p>'}
     `);
   } catch (error) {
     openModal("Database backups", `<p role="alert">${esc(error.message)}</p>

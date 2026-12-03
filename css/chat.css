@@ -126,7 +126,8 @@
 .chat-msg-row {
   display: flex;
   flex-direction: column;
-  max-width: 84%;
+  max-width: 100%;
+  align-self: stretch;
 }
 .chat-msg-row.mine {
   align-self: flex-end;
@@ -149,6 +150,7 @@
 }
 
 .chat-bubble {
+  white-space: pre-wrap;
   padding: 0.62rem 0.82rem;
   border-radius: 13px;
   font-size: 0.84rem;
@@ -210,7 +212,8 @@
   align-items: center;
   gap: 0.5rem;
 }
-.chat-composer input {
+.chat-composer input,
+.chat-composer textarea {
   flex: 1;
   border-radius: 10px;
   padding: 0.58rem 0.75rem;

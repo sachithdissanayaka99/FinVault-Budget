@@ -3,10 +3,13 @@ import {
   getLoanDueDate,
   getLoanDueStatus,
   getLoanSchedule,
-  getLoanScheduleCount,
-  getNextDueAfterPayment,
+  getLoanScheduledAmount,
   toLocalDateTimeValue
 } from "../core/payment-schedule.js";
+import { getMonthlyBudget } from "../core/monthly-budget.js";
+import { normalizeFrequency } from "../core/cashflow.js";
+import { applyLoanPayment, revertLoanPayment } from "../core/loan-payments.js";
+import { confirmForecastOverride, showFormError } from "../ui/form-feedback.js";
 import { persistAndRender } from "../main.js";
 import { state } from "../state.js";
 import { closeModal, openModal } from "../ui/modal.js";
@@ -59,7 +62,7 @@ function openLoanModal(loanId = null) {
               ["daily", "Day(s)"],
               ["monthly", "Month(s)"]
             ].map(([value, label]) =>
-              `<option value="${value}" ${(ln?.Payment_Frequency || "monthly") === value ? "selected" : ""}>${label}</option>`
+              `<option value="${value}" ${normalizeFrequency(ln?.Payment_Frequency || "monthly") === value ? "selected" : ""}>${label}</option>`
             ).join("")}
           </select>
         </div>
@@ -74,7 +77,7 @@ function openLoanModal(loanId = null) {
     `);
   }
 
-function saveLoanForm(loanId) {
+function saveLoanForm(loanId, confirmed = false) {
     const name = document.getElementById("fLnName").value.trim();
     const total = Number(document.getElementById("fLnTotal").value);
     const inst = Number(document.getElementById("fLnInst").value);
@@ -82,8 +85,10 @@ function saveLoanForm(loanId) {
     const paid = Number(document.getElementById("fLnPaid").value || 0);
     const nextDueInput = document.getElementById("fLnDue").value;
     const interval = Number(document.getElementById("fLnInterval").value);
-    if (!name || total <= 0 || inst <= 0 || !Number.isSafeInteger(interval) || interval < 1 || !nextDueInput) {
-      return alert("Enter a loan name, valid principal and installment amounts, due date, and positive whole-number interval.");
+    if (!name || !Number.isFinite(total) || total <= 0 || !Number.isFinite(inst) || inst <= 0 ||
+        !Number.isFinite(paid) || paid < 0 || paid > total || !Number.isSafeInteger(count) || count < 1 ||
+        !Number.isSafeInteger(interval) || interval < 1 || !nextDueInput) {
+      return showFormError("Enter positive loan and installment amounts, a valid installment count, paid amount within the principal, due date, and whole-number interval.");
     }
 
     const nextDue = new Date(nextDueInput);
@@ -98,23 +103,26 @@ function saveLoanForm(loanId) {
       Total_Amount: total,
       Installment_Amount: inst,
       Total_Installments: count,
-      Paid_Installments: inst > 0 ? Math.min(count, Math.round(paid / inst)) : 0,
+      Paid_Installments: Math.min(count, Math.floor(paid / inst)),
+      Current_Installment_Paid: existing && Number(existing.Amount_Paid) === paid && Number(existing.Installment_Amount) === inst
+        ? Number(existing.Current_Installment_Paid || 0) : Math.round((paid % inst) * 100) / 100,
       Amount_Paid: paid,
       Next_Due_Date: nextDueInput.slice(0, 10),
       Next_Due_Time: nextDueInput.slice(11, 16),
       Payment_Interval: interval,
-      Payment_Frequency: intervalFrequency,
-      Payment_Anchor_Day: existing?.Payment_Anchor_Day || nextDue.getDate(),
+      Payment_Frequency: normalizeFrequency(intervalFrequency),
+      Payment_Anchor_Day: existing && existing.Next_Due_Date === nextDueInput.slice(0, 10)
+        ? existing.Payment_Anchor_Day || nextDue.getDate() : nextDue.getDate(),
       Status: isSettled ? "Settled" : "Active",
       Notes: document.getElementById("fLnNotes").value.trim()
     };
 
-    if (loanId) {
-      const idx = state.db.loans.findIndex(l => l.Loan_ID === loanId);
-      if (idx > -1) state.db.loans[idx] = rec;
-    } else {
-      state.db.loans.push(rec);
-    }
+    if (loanId && !existing) return showFormError("This loan no longer exists. Reopen the form.");
+    const loans = loanId ? state.db.loans.map(loan => loan.Loan_ID === loanId ? rec : loan) : [...state.db.loans, rec];
+    if (!confirmForecastOverride(state.db, { ...state.db, loans },
+      [document.getElementById("activeMonth").value, nextDueInput.slice(0, 7)],
+      `saveLoanForm('${loanId || ""}', true)`, confirmed)) return;
+    state.db.loans = loans;
     closeModal();
     persistAndRender(`${loanId ? "Update" : "Setup"} loan: ${name}`, "loans");
   }
@@ -130,7 +138,7 @@ function openPayInstallmentModal(loanId) {
     const ln = state.db.loans.find(l => l.Loan_ID === loanId);
     if (!ln) return;
     const rem = Math.max(0, Number(ln.Total_Amount) - Number(ln.Amount_Paid));
-    const defaultPay = Math.min(rem, Number(ln.Installment_Amount));
+    const defaultPay = Math.min(rem, Number(ln.Installment_Amount) - Number(ln.Current_Installment_Paid || 0));
     const due = getLoanDueDate(ln);
 
     openModal(`Mark Installment Done — ${ln.Loan_Name}`, `
@@ -152,6 +160,7 @@ function openPayInstallmentModal(loanId) {
         <label>Comment / Reference</label>
         <input type="text" id="fPayComment" placeholder="Transfer reference or note" />
       </div>
+      <p class="item-meta">Partial payments keep the same due date until the installment is fully paid. Late payments do not skip unpaid installments.</p>
       <button class="btn btn-success" style="width:100%; margin-top:0.85rem;" onclick="confirmInstallmentDone('${loanId}')">
         Confirm Payment
       </button>
@@ -169,30 +178,14 @@ function confirmInstallmentDone(loanId) {
       return alert("Enter a valid payment amount, no greater than the remaining balance, and a valid payment date.");
     }
 
-    const previousDue = getLoanDueDate(ln);
-    if (!previousDue) return alert("The loan next due date is invalid. Edit the loan schedule before recording a payment.");
-    const nextDue = getNextDueAfterPayment(ln, paidAt);
-
-    ln.Amount_Paid = Number(ln.Amount_Paid) + amt;
-    ln.Paid_Installments = Number(ln.Paid_Installments || 0) + 1;
-    if (ln.Amount_Paid >= Number(ln.Total_Amount)) {
-      ln.Amount_Paid = Number(ln.Total_Amount);
-      ln.Status = "Settled";
-    } else {
-      ln.Next_Due_Date = toLocalDateTimeValue(nextDue).slice(0, 10);
-      ln.Next_Due_Time = toLocalDateTimeValue(nextDue).slice(11, 16);
+    let result;
+    try {
+      result = applyLoanPayment(ln, amt, pDate, comment);
+    } catch (error) {
+      return showFormError(error.message);
     }
-
-    state.db.loanPayments.push({
-      Payment_ID: uid("PAY"),
-      Loan_ID: loanId,
-      Month: pDate.slice(0, 7),
-      Amount_Paid: amt,
-      Due_Date: toLocalDateTimeValue(previousDue),
-      Previous_Due_Date: toLocalDateTimeValue(previousDue),
-      Payment_Date: pDate,
-      Comment: comment
-    });
+    Object.assign(ln, result.loan);
+    state.db.loanPayments.push(result.payment);
 
     closeModal();
     persistAndRender(`Installment paid: ${ln.Loan_Name}`, "loans");
@@ -203,18 +196,9 @@ function deleteLoanPayment(payId) {
     if (!pay || !confirm("Revert this installment payment?")) return;
     const ln = state.db.loans.find(l => l.Loan_ID === pay.Loan_ID);
     if (ln) {
-      const latestPayment = state.db.loanPayments
-        .filter(payment => payment.Loan_ID === pay.Loan_ID)
-        .sort((a, b) => String(b.Payment_Date).localeCompare(String(a.Payment_Date)))[0];
-      ln.Amount_Paid = Math.max(0, Number(ln.Amount_Paid) - Number(pay.Amount_Paid));
-      ln.Paid_Installments = Math.max(0, Number(ln.Paid_Installments || 1) - 1);
-      if (ln.Amount_Paid < Number(ln.Total_Amount)) {
-        ln.Status = "Active";
-        if (latestPayment?.Payment_ID === payId && pay.Previous_Due_Date) {
-          ln.Next_Due_Date = pay.Previous_Due_Date.slice(0, 10);
-          ln.Next_Due_Time = pay.Previous_Due_Date.slice(11, 16) || "09:00";
-        }
-      }
+      const latestPayment = state.db.loanPayments.filter(payment => payment.Loan_ID === pay.Loan_ID).at(-1);
+      if (latestPayment?.Payment_ID !== payId) return alert("Revert the most recently recorded payment for this loan first, to preserve its schedule.");
+      Object.assign(ln, revertLoanPayment(ln, pay));
     }
     state.db.loanPayments = state.db.loanPayments.filter(p => p.Payment_ID !== payId);
     persistAndRender(`Revert payment ${payId}`, "loans");
@@ -227,19 +211,17 @@ function renderLoansView() {
     const activeMonth = document.getElementById("activeMonth")?.value;
     const now = new Date();
     const ym = activeMonth || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const monthlyCommitment = state.db.loans.reduce((sum, loan) => {
-      const scheduledAmount = getLoanScheduleCount(loan, ym) * Number(loan.Installment_Amount || 0);
-      const actualAmount = state.db.loanPayments
-        .filter(payment => payment.Loan_ID === loan.Loan_ID && payment.Month === ym)
-        .reduce((paymentSum, payment) => paymentSum + Number(payment.Amount_Paid || 0), 0);
-      return sum + Math.max(scheduledAmount, actualAmount);
-    }, 0);
+    document.getElementById("loanMonth").value = ym;
+    const monthlyBudget = getMonthlyBudget(state.db, ym);
+    const monthlyCommitment = monthlyBudget.loanCommitments;
 
     document.getElementById("loanKpis").innerHTML = `
       <div class="kpi"><div class="lbl">Principal</div><div class="val">${fmt(totPrincipal)}</div></div>
       <div class="kpi"><div class="lbl">Total Paid</div><div class="val">${fmt(totPaid)}</div></div>
       <div class="kpi warn"><div class="lbl">Balance</div><div class="val">${fmt(totRem)}</div></div>
       <div class="kpi"><div class="lbl">Monthly Due</div><div class="val">${fmt(monthlyCommitment)}</div></div>
+      <div class="kpi"><div class="lbl">${esc(ym)} Income Forecast</div><div class="val">${fmt(monthlyBudget.projectedIncome)}</div></div>
+      <div class="kpi ${monthlyBudget.available < 0 ? "danger" : ""}"><div class="lbl">Available This Month</div><div class="val">${fmt(monthlyBudget.available)}</div></div>
     `;
 
     const container = document.getElementById("loansContainer");
@@ -267,6 +249,7 @@ function renderLoansView() {
                 <div class="item-title">${esc(ln.Loan_Name)} <span class="badge ${isSettled ? "b-green" : due.status === "Overdue" ? "b-red" : "b-yellow"}">${isSettled ? "Settled" : due.status}</span></div>
                 <div class="item-meta">Installment: <strong>${fmt(ln.Installment_Amount)}</strong> | Every <strong>${schedule.interval} ${frequencyLabel}</strong> | Progress: <strong>${ln.Paid_Installments}/${ln.Total_Installments}</strong> | Next Due: <strong>${esc(nextDueLabel)}</strong></div>
                 <div class="item-meta">Principal: ${fmt(ln.Total_Amount)} | Paid: ${fmt(ln.Amount_Paid)} | Remaining: <strong>${fmt(rem)}</strong></div>
+                <div class="item-meta">${esc(ym)} scheduled: ${fmt(getLoanScheduledAmount(ln, ym))} | Current installment paid: ${fmt(ln.Current_Installment_Paid || 0)}</div>
               </div>
               <div class="actions-cell">
                 ${!isSettled ? `<button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">Mark Done</button>` : ""}
