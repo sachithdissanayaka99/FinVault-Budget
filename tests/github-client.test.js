@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as XLSX from "xlsx";
 import { createWorkspaceKeyring } from "../js/core/crypto.js";
-import { parseDatabase, serializeDatabase } from "../js/db/excel-adapter.js";
+import {
+  parseCustomModule,
+  parseDatabase,
+  serializeCustomModule,
+  serializeDatabase
+} from "../js/db/excel-adapter.js";
 import { state } from "../js/state.js";
+import { customModulePath } from "../js/db/schema-registry.js";
 import {
   commitDatabase,
   fetchDatabase,
@@ -289,6 +295,93 @@ test("salary saves stop after repeated GitHub SHA conflicts", async () => {
     assert.equal(scenario.requests.filter(request => request.method === "GET").length, 3);
   } finally {
     scenario.cleanup();
+  }
+});
+
+test("custom-module conflicts merge remote definitions with local workbook changes", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousState = {
+    githubToken: state.githubToken,
+    dataKey: state.dataKey,
+    fileShas: state.fileShas,
+    db: state.db
+  };
+  const { dataKey } = await createWorkspaceKeyring("custom-module-merge-test");
+  const modulePath = customModulePath("module-1");
+  const paths = {
+    parent: "/repos/sachithdissanayaka99/FinVault-Budget/contents/data/custom_modules.xlsx",
+    module: `/repos/sachithdissanayaka99/FinVault-Budget/contents/${modulePath}`
+  };
+  const baseModule = {
+    Module_ID: "module-1",
+    Module_Name: "Assets",
+    Columns: ["Item"],
+    Rows: [{ Item: "base" }]
+  };
+  const remoteModule = { ...baseModule, Module_Name: "Remote Assets", Rows: [] };
+  let parentContent = await serializeDatabase("customModules", { customModules: [baseModule] }, dataKey);
+  let parentSha = "parent-base";
+  let moduleContent = await serializeCustomModule(baseModule, dataKey);
+  let moduleSha = "module-base";
+  const requests = [];
+  state.githubToken = "github_pat_test-only";
+  state.dataKey = dataKey;
+  state.fileShas = {};
+  state.db = { customModules: [] };
+  resetDatabaseTracking();
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    const method = options.method || "GET";
+    const body = options.body ? JSON.parse(options.body) : null;
+    requests.push({ path: url.pathname, method, body });
+
+    if (url.pathname === paths.parent) {
+      if (method === "GET") {
+        return jsonResponse({ content: parentContent, encoding: "base64", sha: parentSha });
+      }
+      if (method === "PUT") {
+        if (body.sha !== parentSha) return jsonResponse({ message: "sha does not match" }, 409);
+        parentContent = body.content;
+        parentSha = "parent-saved";
+        return jsonResponse({ content: { sha: parentSha } });
+      }
+    }
+
+    if (url.pathname === paths.module) {
+      if (method === "GET") {
+        return jsonResponse({ content: moduleContent, encoding: "base64", sha: moduleSha });
+      }
+      if (method === "PUT") {
+        if (body.sha !== moduleSha) return jsonResponse({ message: "sha does not match" }, 409);
+        moduleContent = body.content;
+        moduleSha = "module-saved";
+        return jsonResponse({ content: { sha: moduleSha } });
+      }
+    }
+    throw new Error(`Unexpected GitHub request: ${method} ${url}`);
+  };
+
+  try {
+    await fetchDatabase("customModules");
+    state.db.customModules[0].Rows.push({ Item: "local" });
+    parentContent = await serializeDatabase("customModules", { customModules: [remoteModule] }, dataKey);
+    parentSha = "parent-remote";
+
+    await commitDatabase("customModules");
+
+    const savedParent = await parseDatabase(parentContent, "customModules", dataKey);
+    const savedRows = await parseCustomModule(moduleContent, baseModule, dataKey);
+    assert.equal(savedParent[0].Module_Name, "Remote Assets");
+    assert.deepEqual(savedRows, [{ Item: "base" }, { Item: "local" }]);
+    assert.equal(requests.filter(request => request.path === paths.parent && request.method === "PUT").length, 2);
+    assert.equal(requests.filter(request => request.path === paths.module && request.method === "PUT").length, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+    state.githubToken = previousState.githubToken;
+    state.dataKey = previousState.dataKey;
+    state.fileShas = previousState.fileShas;
+    state.db = previousState.db;
+    resetDatabaseTracking();
   }
 });
 

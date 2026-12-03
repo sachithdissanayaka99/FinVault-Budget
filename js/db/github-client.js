@@ -258,10 +258,10 @@ async function writeKeyring(keyring) {
   state.keyring = keyring;
 }
 
-async function loadDatabase(domain) {
+async function loadDatabase(domain, sourceFile) {
   const schema = DATABASE_SCHEMAS[domain];
   if (!schema) throw new Error(`Unknown database: ${domain}`);
-  const file = await getFile(schema.path);
+  const file = sourceFile || await getFile(schema.path);
   if (!file) {
     return {
       records: Object.fromEntries(schema.sheets.map(({ store }) => [store, []])),
@@ -345,9 +345,6 @@ async function commitDatabaseNow(domain) {
       break;
     } catch (error) {
       if (error.code !== "GITHUB_CONTENT_CONFLICT") throw error;
-      if (domain === "customModules") {
-        throw concurrentEditError(domain, "Custom-module files changed on another device.");
-      }
       if (attempt >= 2) {
         throw concurrentEditError(domain, `${schema.path} keeps changing on GitHub.`);
       }
@@ -356,7 +353,15 @@ async function commitDatabaseNow(domain) {
       try {
         const latestFile = await getFile(schema.path);
         if (!latestFile) throw new Error("The latest workbook no longer exists.");
-        remote = await parseDatabase(latestFile.content, domain, state.dataKey);
+        if (domain === "customModules") {
+          const latestDatabase = await loadDatabase(domain, latestFile);
+          if (latestDatabase.missingModules.length) {
+            throw new Error(`The custom-module database for "${latestDatabase.missingModules[0].Module_Name}" is missing.`);
+          }
+          remote = latestDatabase.records;
+        } else {
+          remote = await parseDatabase(latestFile.content, domain, state.dataKey);
+        }
       } catch (loadError) {
         throw concurrentEditError(
           domain,
