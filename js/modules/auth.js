@@ -10,11 +10,30 @@ import { closeChatDrawer, updateChatBadge } from "./chat.js";
 
 const LEGACY_TOKEN_KEYS = ["ws_pat_vault", "ws_pat_vault_pending", "ws_repo_key"];
 let sessionExpiryTimer = null;
+let tokenUpdateInProgress = false;
 const sessionChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finvault-session") : null;
 
 sessionChannel?.addEventListener("message", event => {
   if (event.data === "logout" && state.currentSession) void logout("", false);
+  if (event.data === "access-token-updated") void synchronizeAccessToken();
 });
+
+async function synchronizeAccessToken() {
+  const session = state.currentSession;
+  if (!session) return;
+  try {
+    const saved = await loadRememberedSession();
+    if (!saved) {
+      showToast("Workspace access changed in another tab. Update the access token here or sign in again.");
+      return;
+    }
+    if (state.currentSession !== session) return;
+    state.githubToken = saved.accessToken;
+  } catch (error) {
+    console.error("FinVault could not synchronize updated access:", error);
+    showToast("Workspace access changed in another tab, but could not be restored here. Sign in again.");
+  }
+}
 
 function checkSessionExpiry() {
   if (!state.currentSession) return;
@@ -208,7 +227,7 @@ function openAccessTokenModal() {
       <input type="password" id="replacementAccessToken" autocomplete="new-password" required />
     </div>
     <div id="accessTokenError" class="auth-msg err hidden"></div>
-    <button class="btn btn-accent" style="width:100%;" onclick="updateAccessToken()">Update token</button>
+    <button class="btn btn-accent" id="accessTokenSubmit" style="width:100%;" onclick="updateAccessToken()">Update token</button>
   `);
 }
 
@@ -218,6 +237,7 @@ function equalBytes(left, right) {
 }
 
 async function updateAccessToken() {
+  if (tokenUpdateInProgress) return;
   const input = document.getElementById("replacementAccessToken");
   const replacementToken = input.value.trim();
   if (!replacementToken) {
@@ -231,11 +251,28 @@ async function updateAccessToken() {
     return;
   }
   const previousToken = state.githubToken;
+  const button = document.getElementById("accessTokenSubmit");
+  tokenUpdateInProgress = true;
+  button.disabled = true;
+  const feedback = document.getElementById("accessTokenError");
+  feedback.classList.add("hidden");
   try {
-    const latestKeyring = await readKeyring();
+    await validateGitHubAccess(replacementToken);
+    const latestKeyring = await readKeyring(replacementToken);
     if (!latestKeyring) throw new Error("The encrypted workspace key file is missing.");
 
-    const latestDataKey = await unwrapWorkspaceKey(latestKeyring, previousToken);
+    let latestDataKey;
+    try {
+      latestDataKey = await unwrapWorkspaceKey(latestKeyring, previousToken);
+    } catch (error) {
+      if (error.name !== "OperationError") throw error;
+      try {
+        latestDataKey = await unwrapWorkspaceKey(latestKeyring, replacementToken);
+      } catch (replacementError) {
+        if (replacementError.name !== "OperationError") throw replacementError;
+        throw new Error("Workspace access was changed in another session. Sign out and unlock the workspace with its current password before updating access.");
+      }
+    }
     const currentRawKey = new Uint8Array(await crypto.subtle.exportKey("raw", state.dataKey));
     const latestRawKey = new Uint8Array(await crypto.subtle.exportKey("raw", latestDataKey));
     if (!equalBytes(currentRawKey, latestRawKey)) {
@@ -243,26 +280,28 @@ async function updateAccessToken() {
     }
 
     if (state.currentSession !== session) return;
-    state.githubToken = replacementToken;
-    await validateGitHubAccess();
     const nextKeyring = await rewrapWorkspaceKey(latestKeyring, latestDataKey, replacementToken);
     if (state.currentSession !== session) return;
-    await writeKeyring(nextKeyring);
+    await writeKeyring(nextKeyring, replacementToken);
     if (state.currentSession !== session) {
       clearWorkspaceSession();
       return;
     }
+    state.githubToken = replacementToken;
     const warning = await rememberAccessToken(session.expiresAt);
     if (state.currentSession !== session) return;
+    sessionChannel?.postMessage("access-token-updated");
     input.value = "";
     closeModal();
     showToast(warning || "Access token updated. Your saved sign-in now uses the new token.");
   } catch (error) {
     console.error("FinVault access-token update failed:", error);
     if (state.currentSession === session) {
-      state.githubToken = previousToken;
       showAccessTokenError(error.message || "We couldn't update the access token.");
     }
+  } finally {
+    tokenUpdateInProgress = false;
+    button.disabled = false;
   }
 }
 

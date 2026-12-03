@@ -182,12 +182,12 @@ async function responseError(response, fallback) {
   return message ? `${fallback}: ${message}` : `${fallback} (HTTP ${response.status}).`;
 }
 
-async function githubRequest(path, options = {}) {
-  if (!state.githubToken) throw new Error("Please sign in again.");
+async function githubRequest(path, options = {}, accessToken = state.githubToken) {
+  if (!accessToken) throw new Error("Please sign in again.");
 
   const headers = new Headers(options.headers || {});
   headers.set("Accept", "application/vnd.github+json");
-  headers.set("Authorization", `Bearer ${state.githubToken}`);
+  headers.set("Authorization", `Bearer ${accessToken}`);
   headers.set("X-GitHub-Api-Version", "2022-11-28");
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -199,8 +199,8 @@ async function githubRequest(path, options = {}) {
   });
 }
 
-async function validateGitHubAccess() {
-  const response = await githubRequest(REPOSITORY_PATH);
+async function validateGitHubAccess(accessToken = state.githubToken) {
+  const response = await githubRequest(REPOSITORY_PATH, {}, accessToken);
   if (!response.ok) {
     throw new Error(await responseError(response, "Unable to access the workspace"));
   }
@@ -216,8 +216,8 @@ async function repositoryJson(path, options = {}) {
   return response.json();
 }
 
-async function getFile(filePath, ref) {
-  const response = await githubRequest(`${contentApiPath(filePath)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`);
+async function getFile(filePath, ref, accessToken = state.githubToken) {
+  const response = await githubRequest(`${contentApiPath(filePath)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`, {}, accessToken);
   if (response.status === 404) {
     if (!ref) state.fileShas[filePath] = null;
     return null;
@@ -234,13 +234,13 @@ async function getFile(filePath, ref) {
   return { content: payload.content.replace(/\s/g, ""), sha: payload.sha };
 }
 
-async function putFile(filePath, content, commitMessage) {
+async function putFile(filePath, content, commitMessage, accessToken = state.githubToken) {
   const body = { message: commitMessage, content };
   if (state.fileShas[filePath]) body.sha = state.fileShas[filePath];
   const response = await githubRequest(contentApiPath(filePath), {
     method: "PUT",
     body: JSON.stringify(body)
-  });
+  }, accessToken);
   if (!response.ok) {
     const message = await responseError(response, `Unable to save ${filePath}`);
     const error = new Error(message);
@@ -272,8 +272,8 @@ async function removeFile(filePath) {
   state.fileShas[filePath] = null;
 }
 
-async function readKeyring() {
-  const file = await getFile(KEYRING_PATH);
+async function readKeyring(accessToken = state.githubToken) {
+  const file = await getFile(KEYRING_PATH, undefined, accessToken);
   if (!file) return null;
   try {
     return JSON.parse(decodeBase64Text(file.content));
@@ -282,11 +282,12 @@ async function readKeyring() {
   }
 }
 
-async function writeKeyring(keyring) {
+async function writeKeyring(keyring, accessToken = state.githubToken) {
   await putFile(
     KEYRING_PATH,
     encodeBase64Text(JSON.stringify(keyring)),
-    "Update encrypted workspace key"
+    "Update encrypted workspace key",
+    accessToken
   );
   state.keyring = keyring;
 }

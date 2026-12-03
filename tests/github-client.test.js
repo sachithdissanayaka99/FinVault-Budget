@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as XLSX from "xlsx";
-import { createWorkspaceKeyring } from "../js/core/crypto.js";
+import { createWorkspaceKeyring, rewrapWorkspaceKey, unwrapWorkspaceKey } from "../js/core/crypto.js";
 import {
   parseCustomModule,
   parseDatabase,
@@ -15,6 +15,8 @@ import {
   fetchDatabase,
   getFile,
   putFile,
+  readKeyring,
+  writeKeyring,
   resetDatabaseTracking,
   setWorkspaceGeneration,
   validateGitHubAccess
@@ -150,6 +152,67 @@ test("GitHub rejects invalid access tokens with a clear sign-in error", async ()
   } finally {
     globalThis.fetch = previousFetch;
     state.githubToken = previousToken;
+  }
+});
+
+test("key rotation uses the replacement for every GitHub request even after the old token is revoked", async () => {
+  const previous = { fetch: globalThis.fetch, token: state.githubToken, shas: state.fileShas, keyring: state.keyring };
+  const { keyring, dataKey } = await createWorkspaceKeyring("old-test-token");
+  let stored = keyring;
+  const requests = [];
+  state.githubToken = "old-test-token";
+  state.fileShas = {};
+  globalThis.fetch = async (input, options) => {
+    const token = new Headers(options.headers).get("Authorization");
+    requests.push(token);
+    if (token !== "Bearer new-test-token") return jsonResponse({ message: "Bad credentials" }, 401);
+    if (new URL(input).pathname.endsWith("/FinVault-Budget")) return jsonResponse({});
+    if (options.method === "PUT") {
+      const body = JSON.parse(options.body);
+      assert.equal(body.sha, "original-key-sha");
+      stored = JSON.parse(atob(body.content));
+      return jsonResponse({ content: { sha: "new-key-sha" } });
+    }
+    return jsonResponse({ content: btoa(JSON.stringify(stored)), encoding: "base64", sha: "original-key-sha" });
+  };
+  try {
+    await validateGitHubAccess("new-test-token");
+    const latest = await readKeyring("new-test-token");
+    const unlocked = await unwrapWorkspaceKey(latest, "old-test-token");
+    const next = await rewrapWorkspaceKey(latest, unlocked, "new-test-token");
+    await writeKeyring(next, "new-test-token");
+    const restored = await unwrapWorkspaceKey(stored, "new-test-token");
+    assert.deepEqual(await crypto.subtle.exportKey("raw", restored), await crypto.subtle.exportKey("raw", dataKey));
+    assert.equal(state.githubToken, "old-test-token");
+    assert.deepEqual(requests, Array(3).fill("Bearer new-test-token"));
+  } finally {
+    globalThis.fetch = previous.fetch;
+    state.githubToken = previous.token;
+    state.fileShas = previous.shas;
+    state.keyring = previous.keyring;
+  }
+});
+
+test("a replacement without write permission does not change the active token or workspace key", async () => {
+  const previous = { fetch: globalThis.fetch, token: state.githubToken, shas: state.fileShas, keyring: state.keyring };
+  const original = { version: 1, wrappedKey: "unchanged" };
+  state.githubToken = "working-test-token";
+  state.fileShas = { "data/.vault.json": "original-sha" };
+  state.keyring = original;
+  globalThis.fetch = async (input, options) => {
+    assert.equal(new Headers(options.headers).get("Authorization"), "Bearer read-only-test-token");
+    return jsonResponse({ message: "Resource not accessible by personal access token" }, 403);
+  };
+  try {
+    await assert.rejects(writeKeyring({ ...original, wrappedKey: "replacement" }, "read-only-test-token"), /permission/);
+    assert.equal(state.githubToken, "working-test-token");
+    assert.equal(state.keyring, original);
+    assert.equal(state.fileShas["data/.vault.json"], "original-sha");
+  } finally {
+    globalThis.fetch = previous.fetch;
+    state.githubToken = previous.token;
+    state.fileShas = previous.shas;
+    state.keyring = previous.keyring;
   }
 });
 
