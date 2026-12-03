@@ -1,5 +1,6 @@
 import { getIncomeProjection } from "./cashflow.js";
 import { getLoanScheduledAmount } from "./payment-schedule.js";
+import { getMonthlyAllocations } from "./monthly-plans.js";
 
 function sumMonthLoanPayments(payments, loanId, month) {
   return payments
@@ -9,9 +10,8 @@ function sumMonthLoanPayments(payments, loanId, month) {
 
 function getMonthlyBudget(db, month, excludeAllocationId = "") {
   const projectedIncome = getIncomeProjection(db.salaries, month);
-  const allocations = db.allocations.filter(allocation =>
-    allocation.Month === month && allocation.ID !== excludeAllocationId
-  );
+  const allocations = getMonthlyAllocations(db.allocations, month)
+    .filter(allocation => allocation.ID !== excludeAllocationId);
   const allocated = allocations.reduce((sum, allocation) => sum + Math.max(
     Number(allocation.Allocated_Amount || 0),
     Number(allocation.Actual_Used || 0)

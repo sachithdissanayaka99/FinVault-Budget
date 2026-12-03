@@ -3,6 +3,7 @@ import { closeDrawer } from "../ui/drawer.js";
 import { showToast } from "../ui/toast.js";
 import { fmt, todayStr } from "./utils.js";
 import { getIncomeProjection } from "./cashflow.js";
+import { getMonthlyAllocations } from "./monthly-plans.js";
 
 function exportPdf(reportType) {
     closeDrawer();
@@ -33,7 +34,7 @@ function exportPdf(reportType) {
 
       const projection = getIncomeProjection(state.db.salaries, ym);
       const mSals = projection.sources;
-      const mAllocs = state.db.allocations.filter(a => a.Month === ym);
+      const mAllocs = getMonthlyAllocations(state.db.allocations, ym);
       const totSal = projection.projected;
       const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
       const savActual = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);

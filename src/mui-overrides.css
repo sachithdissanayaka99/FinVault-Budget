@@ -23,7 +23,9 @@
 
 .MuiTableCell-root {
   padding: 10px 12px;
+  vertical-align: middle;
 }
+.table-actions .MuiButton-root { min-width: 68px; min-height: 36px; text-transform: none; }
 
 .MuiTableRow-root:last-child .MuiTableCell-root {
   border-bottom: 0;
@@ -62,4 +64,18 @@
 
 .chat-msg-row.mine .chat-bubble {
   background: #1976d2;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .MuiButton-root,
+  .table-actions .MuiButton-root { min-height: 44px; }
+  .MuiInputBase-input,
+  .MuiNativeSelect-select { font-size: 16px; }
+  .MuiFormControl-root,
+  .MuiInputBase-root { min-width: 0; }
+  .close-x.MuiIconButton-root,
+  .chat-hdr-btn.MuiIconButton-root,
+  .chat-send-btn.MuiIconButton-root,
+  .hamburger-btn,
+  .notification-btn.MuiIconButton-root { width: 44px; height: 44px; }
 }

@@ -96,4 +96,73 @@ th {
   white-space: nowrap;
 }
 tr:last-child td { border-bottom: none; }
-.actions-cell { display: flex; gap: 0.32rem; flex-wrap: nowrap; }
+.actions-cell,
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+td.actions-cell { display: table-cell; }
+.table-actions { flex-wrap: nowrap; }
+.table-actions > button { flex-shrink: 0; white-space: nowrap; }
+
+@media (min-width: 640px) {
+  td.table-action-cell,
+  th.table-action-heading {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--white);
+    box-shadow: -4px 0 6px rgba(15, 23, 42, 0.06);
+  }
+  th.table-action-heading { z-index: 2; background: #eaf4fc; }
+  td { max-width: 22rem; overflow-wrap: anywhere; }
+  tbody td:first-child { min-width: 160px; }
+}
+
+@media (max-width: 639px) {
+  .table-wrap { margin: 0; overflow: visible; }
+  .table-wrap .MuiTableContainer-root { overflow: visible; }
+  .table-wrap table { display: block; min-width: 0; }
+  .table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-wrap tbody { display: grid; gap: 0.75rem; }
+  .table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.65rem;
+    border: 1px solid var(--slate-200);
+    border-radius: 10px;
+  }
+  .table-wrap tbody td,
+  .table-wrap tbody td.actions-cell {
+    display: block;
+    min-width: 0;
+    padding: 0.45rem;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .table-wrap tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--slate-500);
+    font-size: 0.69rem;
+    font-weight: 600;
+  }
+  .table-wrap tbody td:first-child,
+  .table-wrap tbody td.table-action-cell { grid-column: 1 / -1; }
+  .table-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .table-actions > button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}

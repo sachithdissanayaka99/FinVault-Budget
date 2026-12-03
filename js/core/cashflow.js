@@ -1,3 +1,5 @@
+import { isPlanActive, resolveMonthlyPlan } from "./monthly-plans.js";
+
 const FIXED_INTERVALS = {
   minute: 60_000,
   hourly: 60 * 60_000
@@ -39,6 +41,8 @@ function isWithinRange(date, start, end) {
 
 function getIncomeOccurrenceCount(income, month, cutoff = null) {
   const bounds = monthBounds(month);
+  income = resolveMonthlyPlan(income, month, "income");
+  if (!isPlanActive(income, month)) return 0;
   const end = cutoff && cutoff < bounds.end ? cutoff : bounds.end;
   const start = parseLocalDateTime(income.Date);
   if (!start || start > end) return 0;
@@ -98,7 +102,8 @@ function getIncomeOccurrenceCount(income, month, cutoff = null) {
 function getIncomeProjection(incomes, month, now = new Date()) {
   const bounds = monthBounds(month);
   const asOf = now < bounds.end ? now : bounds.end;
-  const sources = incomes.map(income => {
+  const sources = incomes.map(record => {
+    const income = resolveMonthlyPlan(record, month, "income");
     const amount = Number(income.Amount || 0);
     if (!Number.isFinite(amount) || amount <= 0) {
       return { income, accrued: 0, projected: 0, occurrences: 0 };

@@ -1,4 +1,5 @@
 import { rewrapWorkspaceKey, unwrapWorkspaceKey } from "../core/crypto.js";
+import { clearRememberedSession, loadRememberedSession, saveRememberedSession, SESSION_DURATION_MS } from "../core/session.js";
 import { validateGitHubAccess, readKeyring, resetDatabaseTracking, writeKeyring } from "../db/github-client.js";
 import { initializeWorkspace } from "../db/provisioner.js";
 import { state } from "../state.js";
@@ -8,6 +9,53 @@ import { showToast } from "../ui/toast.js";
 import { closeChatDrawer, updateChatBadge } from "./chat.js";
 
 const LEGACY_TOKEN_KEYS = ["ws_pat_vault", "ws_pat_vault_pending", "ws_repo_key"];
+let sessionExpiryTimer = null;
+const sessionChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finvault-session") : null;
+
+sessionChannel?.addEventListener("message", event => {
+  if (event.data === "logout" && state.currentSession) void logout("", false);
+});
+
+function checkSessionExpiry() {
+  if (!state.currentSession) return;
+  const remaining = state.currentSession.expiresAt - Date.now();
+  if (remaining <= 0) {
+    void logout("Your session expired. Please sign in again.");
+  } else {
+    clearTimeout(sessionExpiryTimer);
+    sessionExpiryTimer = setTimeout(checkSessionExpiry, remaining);
+  }
+}
+
+document.addEventListener("visibilitychange", checkSessionExpiry);
+window.addEventListener("focus", checkSessionExpiry);
+
+async function rememberAccessToken(expiresAt) {
+  try {
+    await saveRememberedSession(state.githubToken, expiresAt);
+    return "";
+  } catch (error) {
+    console.error("FinVault could not remember this sign-in:", error);
+    try {
+      await clearRememberedSession();
+    } catch (clearError) {
+      console.error("FinVault could not remove the previous saved sign-in:", clearError);
+    }
+    return "This browser could not remember your sign-in. You may need to sign in again after refreshing.";
+  }
+}
+
+async function enterRememberedWorkspace() {
+  const expiresAt = Date.now() + SESSION_DURATION_MS;
+  const warning = await rememberAccessToken(expiresAt);
+  try {
+    await enterWorkspace(expiresAt);
+  } catch (error) {
+    await logout();
+    throw error;
+  }
+  if (warning) showToast(warning);
+}
 
 function setAuthMsg(text, type = "err") {
   const element = document.getElementById("authFeedback");
@@ -66,8 +114,10 @@ function openWorkspaceMigrationModal() {
   `);
 }
 
-async function enterWorkspace() {
-  state.currentSession = { role: "user", username: "admin", fullName: "Shared Workspace" };
+async function enterWorkspace(expiresAt = Date.now() + SESSION_DURATION_MS) {
+  state.currentSession = { role: "user", username: "admin", fullName: "Shared Workspace", expiresAt };
+  clearTimeout(sessionExpiryTimer);
+  sessionExpiryTimer = setTimeout(checkSessionExpiry, Math.max(0, expiresAt - Date.now()));
   document.getElementById("authScreen").classList.add("hidden");
   document.getElementById("userApp").classList.remove("hidden");
   document.getElementById("drawerUserLabel").textContent = "FinVault Account";
@@ -99,7 +149,7 @@ async function handleLogin(event) {
     button.textContent = "Loading workspace...";
     await initializeWorkspace(accessToken);
     document.getElementById("loginPass").value = "";
-    await enterWorkspace();
+    await enterRememberedWorkspace();
   } catch (error) {
     if (error.code === "WORKSPACE_REWRAP_REQUIRED") {
       document.getElementById("loginPass").value = "";
@@ -130,7 +180,7 @@ async function completeWorkspaceMigration() {
     await initializeWorkspace(state.githubToken, previousPassword);
     passwordInput.value = "";
     closeModal();
-    await enterWorkspace();
+    await enterRememberedWorkspace();
   } catch (error) {
     console.error("FinVault workspace unlock failed:", error);
     showMigrationError(error.code === "INVALID_EXISTING_WORKSPACE_PASSWORD"
@@ -175,6 +225,11 @@ async function updateAccessToken() {
     return;
   }
 
+  const session = state.currentSession;
+  if (!session || session.expiresAt <= Date.now()) {
+    showAccessTokenError("Your session expired. Sign in again before updating access.");
+    return;
+  }
   const previousToken = state.githubToken;
   try {
     const latestKeyring = await readKeyring();
@@ -187,21 +242,63 @@ async function updateAccessToken() {
       throw new Error("The workspace key changed in another session. Sign out and sign in again before updating the token.");
     }
 
+    if (state.currentSession !== session) return;
     state.githubToken = replacementToken;
     await validateGitHubAccess();
     const nextKeyring = await rewrapWorkspaceKey(latestKeyring, latestDataKey, replacementToken);
+    if (state.currentSession !== session) return;
     await writeKeyring(nextKeyring);
+    if (state.currentSession !== session) {
+      clearWorkspaceSession();
+      return;
+    }
+    const warning = await rememberAccessToken(session.expiresAt);
+    if (state.currentSession !== session) return;
     input.value = "";
     closeModal();
-    showToast("Access token updated. Sign in with the new token next time.");
+    showToast(warning || "Access token updated. Your saved sign-in now uses the new token.");
   } catch (error) {
-    state.githubToken = previousToken;
     console.error("FinVault access-token update failed:", error);
-    showAccessTokenError(error.message || "We couldn't update the access token.");
+    if (state.currentSession === session) {
+      state.githubToken = previousToken;
+      showAccessTokenError(error.message || "We couldn't update the access token.");
+    }
   }
 }
 
-async function logout() {
+async function restoreSession() {
+  const button = document.getElementById("loginSubmitBtn");
+  const input = document.getElementById("loginPass");
+  const form = document.getElementById("loginForm");
+  const status = document.getElementById("sessionRestoreStatus");
+  form.classList.add("hidden");
+  status.classList.remove("hidden");
+  button.disabled = true;
+  input.disabled = true;
+  button.textContent = "Restoring session...";
+  clearLegacyTokens();
+  try {
+    const saved = await loadRememberedSession();
+    if (!saved) return;
+    state.githubToken = saved.accessToken;
+    await initializeWorkspace(saved.accessToken);
+    if (saved.expiresAt <= Date.now()) throw new Error("Your session expired. Please sign in again.");
+    await enterWorkspace(saved.expiresAt);
+  } catch (error) {
+    console.error("FinVault could not restore the saved sign-in:", error);
+    await logout("We couldn't restore your session. Please sign in again.");
+  } finally {
+    status.classList.add("hidden");
+    form.classList.remove("hidden");
+    button.disabled = false;
+    input.disabled = false;
+    button.textContent = "Sign in";
+  }
+}
+
+async function logout(message = "", broadcast = true) {
+  clearTimeout(sessionExpiryTimer);
+  sessionExpiryTimer = null;
   const { stopLoanNotificationMonitor } = await import("../main.js");
   stopLoanNotificationMonitor();
   clearWorkspaceSession();
@@ -222,13 +319,20 @@ async function logout() {
   };
   document.getElementById("chatFab").classList.add("hidden");
   document.getElementById("userApp").classList.add("hidden");
-  document.getElementById("authScreen").classList.remove("hidden");
   document.getElementById("loginPass").value = "";
   closeDrawer();
   closeChatDrawer();
   closeModal();
-  setAuthMsg("");
   clearLegacyTokens();
+  if (broadcast) sessionChannel?.postMessage("logout");
+  try {
+    await clearRememberedSession();
+  } catch (error) {
+    console.error("FinVault could not clear the saved sign-in:", error);
+    message = "Signed out of this page, but saved access could not be cleared. Clear this site's browser data before leaving this device.";
+  }
+  document.getElementById("authScreen").classList.remove("hidden");
+  setAuthMsg(message);
 }
 
 export {
@@ -238,5 +342,6 @@ export {
   completeWorkspaceMigration,
   cancelWorkspaceMigration,
   enterWorkspace,
+  restoreSession,
   logout
 };

@@ -2,7 +2,7 @@
 .chat-fab {
   position: fixed;
   right: 16px;
-  bottom: 76px;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   z-index: 48;
   width: 48px;
   height: 48px;
@@ -64,7 +64,9 @@
   width: 100%;
   max-width: 430px;
   height: 82vh;
+  height: 82dvh;
   max-height: 640px;
+  max-height: min(640px, calc(100dvh - 2rem));
   background: var(--slate-100);
   border-radius: 18px 18px 0 0;
   display: flex;
@@ -115,6 +117,8 @@
 }
 
 .chat-feed {
+  min-height: 0;
+  overscroll-behavior: contain;
   flex: 1;
   overflow-y: auto;
   padding: 0.9rem;
@@ -174,6 +178,7 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  flex-wrap: wrap;
   margin-top: 3px;
   padding: 0 4px;
   font-size: 0.68rem;
@@ -207,11 +212,12 @@
 .chat-composer {
   background: var(--white);
   border-top: 1px solid var(--slate-200);
-  padding: 0.65rem 0.75rem env(safe-area-inset-bottom, 0.65rem);
+  padding: 0.65rem 0.75rem max(0.65rem, env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
+.chat-composer > .MuiFormControl-root { flex: 1; min-width: 0; }
 .chat-composer input,
 .chat-composer textarea {
   flex: 1;

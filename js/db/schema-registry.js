@@ -8,8 +8,8 @@ const DATABASE_SCHEMAS = {
   salary: {
     path: "data/salary.xlsx",
     sheets: [
-      { store: "salaries", name: "Salaries", key: "ID", empty: { ID: "", Month: "", Source_Name: "", Amount: 0, Date: "", Frequency: "once", Notes: "" } },
-      { store: "allocations", name: "Allocations", key: "ID", empty: { ID: "", Month: "", Category_Name: "", Bucket_Type: "", Sub_Type: "", Due_Date: "", Allocated_Amount: 0, Actual_Used: 0, Status: "", Notes: "" } },
+      { store: "salaries", name: "Salaries", key: "ID", empty: { ID: "", Month: "", Start_Month: "", End_Month: "", Plan_Changes_JSON: "", Source_Name: "", Amount: 0, Date: "", Frequency: "once", Notes: "" } },
+      { store: "allocations", name: "Allocations", key: "ID", empty: { ID: "", Month: "", Start_Month: "", End_Month: "", Plan_Changes_JSON: "", Monthly_Actuals_JSON: "", Category_Name: "", Bucket_Type: "", Sub_Type: "", Due_Date: "", Allocated_Amount: 0, Actual_Used: 0, Status: "", Notes: "" } },
       { store: "monthlyHistory", name: "Monthly_History", key: "ID", empty: { ID: "", Month: "", Total_Salary: 0, Total_Allocated: 0, Total_Expenses: 0, Savings_Achieved: 0, Goal_Status: "", Saved_On: "", Notes: "" } }
     ]
   },
@@ -26,7 +26,7 @@ const DATABASE_SCHEMAS = {
     sheets: [
       { store: "loans", name: "Loans", key: "Loan_ID", empty: { Loan_ID: "", Loan_Name: "", Total_Amount: 0, Installment_Amount: 0, Total_Installments: 0, Paid_Installments: 0, Amount_Paid: 0, Current_Installment_Paid: 0, Next_Due_Date: "", Next_Due_Time: "", Payment_Interval: 1, Payment_Frequency: "monthly", Payment_Anchor_Day: 1, Status: "", Notes: "" } },
       { store: "loanPayments", name: "Loan_Payments", key: "Payment_ID", empty: { Payment_ID: "", Loan_ID: "", Month: "", Amount_Paid: 0, Due_Date: "", Previous_Due_Date: "", Previous_Amount_Paid: 0, Previous_Paid_Installments: 0, Previous_Installment_Paid: 0, Payment_Date: "", Comment: "" } },
-      { store: "loanNotifications", name: "Loan_Notifications", key: "Notification_ID", empty: { Notification_ID: "", Loan_ID: "", Task_Type: "", Task_ID: "", Due_Date: "", Created_At: "", Read_At: "", Cleared_At: "", Clear_Reason: "" } }
+      { store: "loanNotifications", name: "Loan_Notifications", key: "Notification_ID", empty: { Notification_ID: "", Loan_ID: "", Task_Type: "", Task_ID: "", Task_Month: "", Due_Date: "", Created_At: "", Read_At: "", Cleared_At: "", Clear_Reason: "" } }
     ]
   },
   chat: {

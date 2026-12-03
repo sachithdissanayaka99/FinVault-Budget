@@ -54,12 +54,12 @@
 /* ==================== KPI CARDS ==================== */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
 @media (min-width: 680px) {
-  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+  .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .kpi {
@@ -183,6 +183,8 @@
 }
 .item-title { font-weight: 700; font-size: 0.92rem; color: var(--obsidian); }
 .item-meta { font-size: 0.77rem; color: var(--slate-500); margin-top: 3px; }
+.item-box-top > :first-child { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+.item-box-top > .actions-cell { justify-content: flex-end; }
 
 .notification-list { display: grid; gap: 0.55rem; }
 .notification-item {
@@ -220,9 +222,11 @@
   width: 100%;
   max-width: 500px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   border-radius: 18px 18px 0 0;
-  padding: 1.2rem;
+  padding: 1.2rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22);
   animation: slideUp 0.18s ease;
 }
@@ -239,6 +243,7 @@
 }
 .modal-hdr h3 { margin: 0; font-size: 1rem; color: var(--obsidian); }
 .close-x {
+  flex-shrink: 0;
   background: var(--slate-100);
   border: none;
   width: 30px;
@@ -275,6 +280,19 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .toast.show { opacity: 1; }
+
+@media (max-width: 639px) {
+  .item-box-top > .actions-cell { width: 100%; justify-content: flex-start; }
+  .item-box-top > .actions-cell > button { flex: 1 1 auto; }
+  .notification-item { flex-direction: column; }
+  .notification-item > .actions-cell { width: 100%; }
+  .notification-item > .actions-cell > button { flex: 1; }
+  .month-bar > div { min-width: 0; max-width: 100%; }
+  .month-bar input[type="month"] { min-width: 0; }
+}

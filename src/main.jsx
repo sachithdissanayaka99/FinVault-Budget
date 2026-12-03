@@ -133,7 +133,7 @@ function buttonElement(node, key) {
       sx: {
         position: "fixed",
         right: "16px",
-        bottom: classes.includes("admin-pos") ? "20px" : "calc(76px + env(safe-area-inset-bottom, 0px))",
+        bottom: classes.includes("admin-pos") ? "20px" : "calc(80px + env(safe-area-inset-bottom, 0px))",
         zIndex: 48,
         width: "48px",
         height: "48px"
@@ -233,7 +233,7 @@ function toReact(node, key) {
     return createElement(
       TableContainer,
       { key, sx: { width: "100%" } },
-      createElement(Table, { ...props, size: "small", sx: { minWidth: 560 } }, children)
+      createElement(Table, { ...props, role: "table", size: "small", sx: { minWidth: { xs: 0, sm: 560 } } }, children)
     );
   }
   const tableComponents = {
@@ -246,8 +246,22 @@ function toReact(node, key) {
   };
   if (tableComponents[tag]) {
     const Component = tableComponents[tag];
-    if (tag === "th") props.component = "th";
+    if (tag === "th") {
+      props.component = "th";
+      if (/^actions?$/i.test(node.textContent.trim())) {
+        props.className = `${props.className || ""} table-action-heading`;
+      }
+    }
     if (tag === "td") props.component = "td";
+    props.role = { thead: "rowgroup", tbody: "rowgroup", tfoot: "rowgroup", tr: "row", th: "columnheader", td: "cell" }[tag];
+    if (tag === "td") {
+      const heading = node.closest("table")?.querySelector("thead tr")?.children[node.cellIndex];
+      props["data-label"] = heading?.textContent.trim() || "";
+      if (node.querySelector("button")) {
+        props.className = `${props.className || ""} table-action-cell`;
+        return createElement(Component, props, createElement("div", { className: "table-actions" }, children));
+      }
+    }
     return createElement(Component, props, children);
   }
   if (node.classList.contains("card") || node.classList.contains("auth-card") ||
@@ -311,6 +325,8 @@ async function start() {
   observer.observe(rootElement, { childList: true, subtree: true });
 
   await import("../js/main.js");
+  const { restoreSession } = await import("../js/modules/auth.js");
+  await restoreSession();
 }
 
 start().catch(error => {

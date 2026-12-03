@@ -34,7 +34,8 @@
 
     <div id="authFeedback" class="auth-msg hidden"></div>
 
-    <form id="loginForm" onsubmit="handleLogin(event)">
+    <p id="sessionRestoreStatus" class="workspace-security-note" role="status">Restoring your workspace...</p>
+    <form id="loginForm" class="hidden" onsubmit="handleLogin(event)">
       <div class="auth-intro">
         <h1>Welcome back</h1>
         <p>Sign in to continue to your financial workspace.</p>
@@ -44,6 +45,7 @@
         <input type="password" id="loginPass" autocomplete="current-password" placeholder="Enter your password" required />
       </div>
       <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%; margin-top:0.4rem;">Sign in</button>
+      <p class="workspace-security-note" style="margin:0.8rem 0 0;">Stay signed in for 24 hours on this device. Sign out when using a shared device.</p>
     </form>
   </div>
 </div>
@@ -114,13 +116,11 @@
       </div>
     </section>
 
-    <!-- SALARY & ALLOCATIONS TAB -->
+    <!-- SALARY & INCOME TAB -->
     <section id="view-salary" class="view">
       <div class="month-bar">
-        <div style="display:flex; align-items:center; gap:0.5rem;">
-          <span style="font-size:0.8rem; font-weight:700; color:var(--slate-700);">Period</span>
+          <label for="activeMonth">Forecast month</label>
           <input type="month" id="activeMonth" onchange="changeActiveMonth(this.value)" />
-        </div>
       </div>
 
       <div class="kpi-grid" id="salKpis"></div>
@@ -130,7 +130,7 @@
           <h2>Salary & Income Sources</h2>
           <button class="btn btn-xs" onclick="openSalaryModal()">Add Income</button>
         </div>
-        <div class="table-wrap" id="salariesTable"></div>
+        <div id="salariesTable"></div>
       </div>
 
     </section>
@@ -138,19 +138,17 @@
     <!-- EXPENSES & ALLOCATIONS TAB -->
     <section id="view-expenses" class="view">
       <div class="month-bar">
-        <div style="display:flex; align-items:center; gap:0.5rem;">
-          <label for="expenseMonth" style="font-size:0.8rem; font-weight:700; color:var(--slate-700);">Period</label>
+          <label for="expenseMonth">Forecast month</label>
           <input type="month" id="expenseMonth" onchange="changeActiveMonth(this.value)" />
-        </div>
-        <button class="btn btn-accent btn-xs" onclick="openAllocModal()">Add Allocation</button>
       </div>
       <div class="kpi-grid" id="expenseKpis"></div>
       <p class="workspace-security-note">Available funds reserve your planned allocations, scheduled loan payments, and active occasion budgets for this month. Avoid entering the same cost as both an allocation and a separate loan or occasion budget.</p>
       <div class="card">
         <div class="card-hdr">
           <h2>Allocations & Contributions</h2>
+          <button class="btn btn-xs" onclick="openAllocModal()">Add Allocation</button>
         </div>
-        <div class="table-wrap" id="allocTable"></div>
+        <div id="allocTable"></div>
       </div>
     </section>
 

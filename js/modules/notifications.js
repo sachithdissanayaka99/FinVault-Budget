@@ -5,6 +5,7 @@ import {
   markLoanNotificationsRead
 } from "../core/loan-notifications.js";
 import { esc, fmt } from "../core/utils.js";
+import { getMonthlyAllocation } from "../core/monthly-plans.js";
 import { commitDatabase } from "../db/github-client.js";
 import { state } from "../state.js";
 import { closeModal, openModal } from "../ui/modal.js";
@@ -31,14 +32,18 @@ function renderNotificationList() {
     const type = notification.Task_Type || "loan";
     const id = notification.Task_ID || notification.Loan_ID;
     const loan = type === "loan" ? state.db.loans.find(item => item.Loan_ID === id) : null;
-    const allocation = type === "allocation" ? state.db.allocations.find(item => item.ID === id) : null;
+    const allocationRecord = type === "allocation" ? state.db.allocations.find(item => item.ID === id) : null;
+    const allocation = allocationRecord ? getMonthlyAllocation(allocationRecord,
+      notification.Task_Month || allocationRecord.Month || notification.Due_Date.slice(0, 7)) : null;
     const expense = type === "occasionExpense" ? state.db.occasionExpenses.find(item => item.Expense_ID === id) : null;
     const occasion = type === "occasion" ? state.db.occasions.find(item => item.Occasion_ID === id) : null;
     const name = loan?.Loan_Name || allocation?.Category_Name || expense?.Item_Name || occasion?.Occasion_Name || "Payment";
     const amount = loan ? Math.min(Number(loan.Total_Amount) - Number(loan.Amount_Paid || 0), Number(loan.Installment_Amount) - Number(loan.Current_Installment_Paid || 0))
       : allocation ? Number(allocation.Allocated_Amount) - Number(allocation.Actual_Used || 0)
-        : expense ? Number(expense.Planned_Amount) - Number(expense.Paid_Amount || 0) : Number(occasion?.Total_Budget || 0);
-    const title = `${type === "loan" ? "Loan" : type === "allocation" ? "Expense" : "Occasion"} payment due`;
+        : expense ? Number(expense.Planned_Amount) - Number(expense.Paid_Amount || 0)
+          : Number(occasion?.Total_Budget || 0) - state.db.occasionExpenses.filter(item => item.Occasion_ID === id)
+            .reduce((sum, item) => sum + Math.max(Number(item.Planned_Amount || 0), Number(item.Paid_Amount || 0)), 0);
+    const title = `${type === "loan" ? "Loan payment" : type === "allocation" ? "Expense payment" : type === "occasion" ? "Occasion planning" : "Occasion payment"} overdue`;
     const detail = `${name} - ${fmt(Math.max(0, amount))} remaining, due ${notification.Due_Date.replace("T", " ")}.`;
     return `
       <article class="notification-item ${notification.Read_At ? "" : "unread"}">
@@ -58,7 +63,10 @@ function openNotificationPayment(id) {
   if (!notification) return;
   const taskId = notification.Task_ID || notification.Loan_ID;
   const type = notification.Task_Type || "loan";
-  if (type === "allocation") window.openAllocationPayment(taskId);
+  if (type === "allocation") {
+    const allocation = state.db.allocations.find(item => item.ID === taskId);
+    window.openAllocationPayment(taskId, notification.Task_Month || allocation?.Month || notification.Due_Date.slice(0, 7));
+  }
   else if (type === "occasionExpense") window.openExecuteExpenseModal(taskId, "partial");
   else if (type === "occasion") window.openOccExpenseModal(taskId);
   else window.openPayInstallmentModal(taskId);
@@ -72,7 +80,13 @@ async function saveNotificationChanges() {
   }
 }
 
-function openNotifications() {
+async function openNotifications() {
+  const { refreshLoanNotifications } = await import("../main.js");
+  try {
+    await refreshLoanNotifications();
+  } catch (error) {
+    showToast(`Payment reminders could not be saved: ${error.message}`);
+  }
   const result = markLoanNotificationsRead(state.db.loanNotifications);
   state.db.loanNotifications = result.notifications;
   renderNotificationBadge();
