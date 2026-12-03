@@ -1,11 +1,13 @@
 import { esc, fmt, todayStr, uid } from "../core/utils.js";
 import { toLocalDateTimeValue } from "../core/payment-schedule.js";
-import { getMonthlyBudget } from "../core/monthly-budget.js";
+import { getMonthlyBudget, getOccasionMonthlySummary } from "../core/monthly-budget.js";
+import { dateInMonth } from "../core/monthly-plans.js";
 import { updateOccasionPayments } from "../core/occasion-payments.js";
 import { confirmForecastOverride, showFormError } from "../ui/form-feedback.js";
 import { persistAndRender } from "../main.js";
-import { state } from "../state.js";
+import { currentYM, state } from "../state.js";
 import { closeModal, openModal } from "../ui/modal.js";
+import { changeActiveMonth } from "./salary.js";
 
 function recordOccasionPayment(expense, amount, paymentDate, notes = "") {
     state.db.occasionPayments = updateOccasionPayments(state.db.occasionPayments, expense, amount, paymentDate, notes);
@@ -13,6 +15,7 @@ function recordOccasionPayment(expense, amount, paymentDate, notes = "") {
 
 function openOccasionModal(occId = null) {
     const occ = occId ? state.db.occasions.find(o => o.Occasion_ID === occId) : null;
+    const month = document.getElementById("activeMonth").value || currentYM;
     openModal(occ ? "Edit Occasion" : "Setup Occasion Budget", `
       <div class="form-grid">
         <div class="field">
@@ -21,7 +24,7 @@ function openOccasionModal(occId = null) {
         </div>
         <div class="field">
           <label>Target Date</label>
-          <input type="date" id="fOccDate" value="${esc(occ ? occ.Event_Date : todayStr())}" />
+          <input type="date" id="fOccDate" value="${esc(occ ? occ.Event_Date : dateInMonth(todayStr(), month))}" />
         </div>
         <div class="field">
           <label>Total Budget</label>
@@ -66,6 +69,7 @@ function saveOccasionForm(occId, confirmed = false) {
     if (!confirmForecastOverride(state.db, { ...state.db, occasions }, [date.slice(0, 7)],
       `saveOccasionForm('${occId || ""}', true)`, confirmed)) return;
     state.db.occasions = occasions;
+    changeActiveMonth(date.slice(0, 7));
     closeModal();
     persistAndRender(`${occId ? "Update" : "Create"} occasion: ${name}`, "occasions");
   }
@@ -222,12 +226,11 @@ function renderOccasionsView() {
     const month = document.getElementById("activeMonth").value;
     document.getElementById("occasionMonth").value = month;
     const budget = getMonthlyBudget(state.db, month);
-    const totOccBudget = state.db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0);
-    const totOccPaid = state.db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
-    const totOccRem = totOccBudget - totOccPaid;
+    const { occasions, totalBudget: totOccBudget, totalPaid: totOccPaid, remaining: totOccRem } =
+      getOccasionMonthlySummary(state.db, month);
 
     document.getElementById("occKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Occasions</div><div class="val">${state.db.occasions.length}</div></div>
+      <div class="kpi"><div class="lbl">Occasions</div><div class="val">${occasions.length}</div></div>
       <div class="kpi"><div class="lbl">Total Budget</div><div class="val">${fmt(totOccBudget)}</div></div>
       <div class="kpi"><div class="lbl">Executed</div><div class="val">${fmt(totOccPaid)}</div></div>
       <div class="kpi ${totOccRem < 0 ? "danger" : ""}"><div class="lbl">Remaining</div><div class="val">${fmt(totOccRem)}</div></div>
@@ -237,12 +240,12 @@ function renderOccasionsView() {
     `;
 
     const container = document.getElementById("occasionsContainer");
-    if (!state.db.occasions.length) {
-      container.innerHTML = `<div class="empty-state">No occasions planned. Select <strong>New Occasion</strong> to begin.</div>`;
+    if (!occasions.length) {
+      container.innerHTML = `<div class="empty-state">No occasions planned for ${esc(month)}. Select <strong>New Occasion</strong> to begin.</div>`;
       return;
     }
 
-    container.innerHTML = state.db.occasions.map(occ => {
+    container.innerHTML = occasions.map(occ => {
       const items = state.db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID);
       const plannedSum = items.reduce((s, e) => s + Number(e.Planned_Amount || 0), 0);
       const paidSum = items.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);

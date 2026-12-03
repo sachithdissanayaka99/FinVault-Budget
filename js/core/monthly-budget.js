@@ -27,7 +27,7 @@ function getMonthlyBudget(db, month, excludeAllocationId = "") {
 
   const occasionCommitments = db.occasions.reduce((sum, occasion) => {
     if (!occasion.Event_Date) return sum;
-    return sum + getOccasionMonthlyCommitment(db, occasion, month, currentMonth);
+    return sum + getOccasionMonthlyCommitment(db, occasion, month);
   }, 0);
 
   const commitments = allocated + loanCommitments + occasionCommitments;
@@ -43,13 +43,19 @@ function getMonthlyBudget(db, month, excludeAllocationId = "") {
   };
 }
 
-function getOccasionMonthlyCommitment(db, occasion, month, currentMonth) {
+function getOccasionMonthlySummary(db, month) {
+  const occasions = db.occasions.filter(occasion => String(occasion.Event_Date || "").slice(0, 7) === month);
+  const ids = new Set(occasions.map(occasion => occasion.Occasion_ID));
+  const totalBudget = occasions.reduce((sum, occasion) => sum + Number(occasion.Total_Budget || 0), 0);
+  const totalPaid = db.occasionExpenses.filter(expense => ids.has(expense.Occasion_ID))
+    .reduce((sum, expense) => sum + Number(expense.Paid_Amount || 0), 0);
+  return { occasions, totalBudget, totalPaid, remaining: totalBudget - totalPaid };
+}
+
+function getOccasionMonthlyCommitment(db, occasion, month) {
   const items = db.occasionExpenses.filter(expense => expense.Occasion_ID === occasion.Occasion_ID);
   const planned = items.reduce((sum, expense) => sum + Math.max(Number(expense.Planned_Amount || 0), Number(expense.Paid_Amount || 0)), 0);
-  const reservesInMonth = date => {
-    const dueMonth = String(date || occasion.Event_Date).slice(0, 7);
-    return dueMonth === month || (month === currentMonth && dueMonth < month);
-  };
+  const reservesInMonth = date => String(date || occasion.Event_Date).slice(0, 7) === month;
   const active = occasion.Status !== "Completed" && occasion.Status !== "On Hold";
   const unassigned = active && reservesInMonth(occasion.Event_Date)
     ? Math.max(0, Number(occasion.Total_Budget || 0) - planned) : 0;
@@ -61,4 +67,4 @@ function getOccasionMonthlyCommitment(db, occasion, month, currentMonth) {
   return Math.round((unassigned + unpaid + paidThisMonth) * 100) / 100;
 }
 
-export { getMonthlyBudget, getOccasionMonthlyCommitment };
+export { getMonthlyBudget, getOccasionMonthlyCommitment, getOccasionMonthlySummary };

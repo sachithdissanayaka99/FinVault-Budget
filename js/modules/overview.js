@@ -1,11 +1,11 @@
 import { esc, fmt } from "../core/utils.js";
-import { getMonthlyBudget } from "../core/monthly-budget.js";
+import { getMonthlyBudget, getOccasionMonthlySummary } from "../core/monthly-budget.js";
 import { currentYM, state } from "../state.js";
 
 function renderOverviewView() {
     const ym = document.getElementById("activeMonth").value || currentYM;
     const monthlyBudget = getMonthlyBudget(state.db, ym);
-    const occRem = state.db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0) - state.db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+    const { occasions, remaining: occRem } = getOccasionMonthlySummary(state.db, ym);
     const loanRem = Math.max(0, state.db.loans.reduce((s, l) => s + Number(l.Total_Amount || 0), 0) - state.db.loans.reduce((s, l) => s + Number(l.Amount_Paid || 0), 0));
 
     document.getElementById("ovKpis").innerHTML = `
@@ -28,7 +28,7 @@ function renderOverviewView() {
       </div>
     `).join("") : `<div class="empty-state">No active loan installments due.</div>`;
 
-    document.getElementById("ovOccasionsList").innerHTML = state.db.occasions.length ? state.db.occasions.map(occ => {
+    document.getElementById("ovOccasionsList").innerHTML = occasions.length ? occasions.map(occ => {
       const paid = state.db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID).reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
       const pct = Number(occ.Total_Budget) > 0 ? Math.min(100, Math.round((paid / Number(occ.Total_Budget)) * 100)) : 0;
       return `
@@ -43,7 +43,7 @@ function renderOverviewView() {
           <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
         </div>
       `;
-    }).join("") : `<div class="empty-state">No active occasion plans.</div>`;
+    }).join("") : `<div class="empty-state">No occasion plans for ${esc(ym)}.</div>`;
 
     const recentHist = [...state.db.monthlyHistory].sort((a, b) => String(b.Month).localeCompare(String(a.Month))).slice(0, 4);
     document.getElementById("ovHistoryTable").innerHTML = recentHist.length ? `

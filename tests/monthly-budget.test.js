@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getMonthlyBudget } from "../js/core/monthly-budget.js";
+import { getMonthlyBudget, getOccasionMonthlySummary } from "../js/core/monthly-budget.js";
 
 function emptyDb() {
   return {
@@ -101,6 +101,49 @@ test("occasion items reserve their own due month and unassigned budget stays in 
   db.occasionExpenses.push({ Occasion_ID: "trip", Planned_Amount: 200, Paid_Amount: 0, Due_Date: "2026-01-20" });
   assert.equal(getMonthlyBudget(db, "2026-01").occasionCommitments, 200);
   assert.equal(getMonthlyBudget(db, "2026-02").occasionCommitments, 300);
+});
+
+test("occasion cards and totals match the exact event month and year, without changing saved records", () => {
+  const db = emptyDb();
+  db.occasions.push(
+    { Occasion_ID: "december", Event_Date: "2026-12-20", Total_Budget: 500 },
+    { Occasion_ID: "january", Event_Date: "2027-01-05", Total_Budget: 700 },
+    { Occasion_ID: "previous-year", Event_Date: "2025-12-20", Total_Budget: 300 }
+  );
+  db.occasionExpenses.push(
+    { Occasion_ID: "december", Paid_Amount: 100 },
+    { Occasion_ID: "january", Paid_Amount: 200 },
+    { Occasion_ID: "previous-year", Paid_Amount: 70 }
+  );
+  const original = structuredClone(db);
+  const december = getOccasionMonthlySummary(db, "2026-12");
+  assert.deepEqual(december.occasions.map(item => item.Occasion_ID), ["december"]);
+  assert.equal(december.totalBudget, 500);
+  assert.equal(december.totalPaid, 100);
+  assert.equal(december.remaining, 400);
+  assert.equal(getOccasionMonthlySummary(db, "2027-01").remaining, 500);
+  assert.deepEqual(getOccasionMonthlySummary(db, "2027-02"), {
+    occasions: [], totalBudget: 0, totalPaid: 0, remaining: 0
+  });
+  assert.deepEqual(db, original);
+});
+
+test("past unpaid occasions do not carry into the current month, but an actual late payment does", () => {
+  const now = new Date();
+  const monthOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  const currentMonth = monthOf(now);
+  const previousMonth = monthOf(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const db = emptyDb();
+  db.occasions.push({ Occasion_ID: "past", Event_Date: `${previousMonth}-20`, Total_Budget: 500, Status: "Active" });
+  db.occasionExpenses.push({
+    Occasion_ID: "past", Planned_Amount: 200, Paid_Amount: 50, Due_Date: `${previousMonth}-10`
+  });
+  assert.equal(getMonthlyBudget(db, previousMonth).occasionCommitments, 450);
+  assert.equal(getMonthlyBudget(db, currentMonth).occasionCommitments, 0);
+  assert.equal(getOccasionMonthlySummary(db, currentMonth).occasions.length, 0);
+  db.occasionPayments.push({ Occasion_ID: "past", Month: currentMonth, Amount_Paid: 50 });
+  assert.equal(getMonthlyBudget(db, currentMonth).occasionCommitments, 50);
+  assert.equal(getMonthlyBudget(db, previousMonth).occasionCommitments, 450);
 });
 
 test("loan payments and remaining scheduled payments are both reserved, without rounding up the last installment", () => {

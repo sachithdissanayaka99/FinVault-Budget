@@ -4,6 +4,7 @@ import { showToast } from "../ui/toast.js";
 import { fmt, todayStr } from "./utils.js";
 import { getIncomeProjection } from "./cashflow.js";
 import { getMonthlyAllocations } from "./monthly-plans.js";
+import { getOccasionMonthlySummary } from "./monthly-budget.js";
 
 function exportPdf(reportType) {
     closeDrawer();
@@ -89,8 +90,9 @@ function exportPdf(reportType) {
     }
 
     if (reportType === "occasions" || reportType === "summary") {
+      const { occasions } = getOccasionMonthlySummary(state.db, ym);
       if (reportType === "occasions") {
-        addHeader("OCCASION & TRIP EXPENSE PLAN", "Planned vs. Executed Breakdown");
+        addHeader("OCCASION & TRIP EXPENSE PLAN", `Period: ${ym} | Planned vs. Executed Breakdown`);
         y = 34;
       } else if (y > 220) {
         doc.addPage();
@@ -102,13 +104,13 @@ function exportPdf(reportType) {
       doc.text("Occasion Budgets & Itemized Execution", 14, y);
       y += 4;
 
-      if (!state.db.occasions.length) {
+      if (!occasions.length) {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
-        doc.text("No occasion plans recorded.", 14, y + 4);
+        doc.text(`No occasion plans for ${ym}.`, 14, y + 4);
         y += 12;
       } else {
-        state.db.occasions.forEach(occ => {
+        occasions.forEach(occ => {
           const items = state.db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID);
           const paidSum = items.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
 
@@ -183,7 +185,7 @@ function exportPdf(reportType) {
 
     const fileMap = {
       monthly: `Monthly_Statement_${ym}.pdf`,
-      occasions: `Occasion_Plan_${todayStr()}.pdf`,
+      occasions: `Occasion_Plan_${ym}.pdf`,
       loans: `Loan_Statement_${todayStr()}.pdf`,
       summary: `Executive_Financial_Summary_${todayStr()}.pdf`
     };
