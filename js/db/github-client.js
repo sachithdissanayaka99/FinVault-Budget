@@ -12,6 +12,115 @@ const GITHUB_OWNER = import.meta.env?.VITE_GITHUB_OWNER || "sachithdissanayaka99
 const GITHUB_REPO = import.meta.env?.VITE_GITHUB_REPO || "FinVault-Budget";
 const REPOSITORY_PATH = `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}`;
 const databaseCommitQueues = new Map();
+const databaseSnapshots = new Map();
+const conflictedDatabases = new Set();
+
+function cloneData(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]));
+}
+
+function sameValue(left, right) {
+  return JSON.stringify(stableValue(left)) === JSON.stringify(stableValue(right));
+}
+
+function captureDatabase(domain, source = state.db) {
+  return Object.fromEntries(DATABASE_SCHEMAS[domain].sheets.map(({ store }) => [
+    store,
+    cloneData(source[store] || [])
+  ]));
+}
+
+function concurrentEditError(domain, message) {
+  conflictedDatabases.add(domain);
+  const error = new Error(`${message} Reload the workspace before trying to save again.`);
+  error.code = "DATABASE_CONFLICT";
+  return error;
+}
+
+function mapDatabaseRows(rows, key, domain, store) {
+  const mapped = new Map();
+  for (const row of rows || []) {
+    const id = String(row[key] ?? "");
+    if (!id || mapped.has(id)) {
+      throw new Error(`The ${store} records in ${domain} cannot be merged because their IDs are missing or duplicated.`);
+    }
+    mapped.set(id, row);
+  }
+  return mapped;
+}
+
+function mergeRecord(base, local, remote, domain, recordId) {
+  if (base === undefined) {
+    if (local === undefined) return remote;
+    if (remote === undefined || sameValue(local, remote)) return local;
+  } else {
+    const localChanged = !sameValue(local, base);
+    const remoteChanged = !sameValue(remote, base);
+    if (!localChanged) return remote;
+    if (!remoteChanged || sameValue(local, remote)) return local;
+    if (local === undefined && remote === undefined) return undefined;
+    if (local === undefined || remote === undefined) {
+      throw new Error(`Conflicting delete and edit for record ${recordId} in ${domain}.`);
+    }
+  }
+
+  const merged = {};
+  const fields = new Set([
+    ...Object.keys(base || {}),
+    ...Object.keys(local || {}),
+    ...Object.keys(remote || {})
+  ]);
+  for (const field of fields) {
+    const baseHas = Object.prototype.hasOwnProperty.call(base || {}, field);
+    const localHas = Object.prototype.hasOwnProperty.call(local || {}, field);
+    const remoteHas = Object.prototype.hasOwnProperty.call(remote || {}, field);
+    const baseValue = base?.[field];
+    const localValue = local?.[field];
+    const remoteValue = remote?.[field];
+    const localChanged = localHas !== baseHas || !sameValue(localValue, baseValue);
+    const remoteChanged = remoteHas !== baseHas || !sameValue(remoteValue, baseValue);
+
+    if (localChanged && remoteChanged && (localHas !== remoteHas || !sameValue(localValue, remoteValue))) {
+      throw new Error(`Conflicting edits to record ${recordId} in ${domain} (${field}).`);
+    }
+    const hasValue = localChanged ? localHas : remoteChanged ? remoteHas : baseHas;
+    const value = localChanged ? localValue : remoteChanged ? remoteValue : baseValue;
+    if (hasValue) merged[field] = value;
+  }
+  return merged;
+}
+
+function mergeDatabase(domain, base, local, remote) {
+  const merged = {};
+  for (const { store, key } of DATABASE_SCHEMAS[domain].sheets) {
+    const baseRows = mapDatabaseRows(base[store], key, domain, store);
+    const localRows = mapDatabaseRows(local[store], key, domain, store);
+    const remoteRows = mapDatabaseRows(remote[store], key, domain, store);
+    const order = [...localRows.keys(), ...remoteRows.keys(), ...baseRows.keys()];
+    const visited = new Set();
+    const rows = [];
+
+    for (const id of order) {
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const row = mergeRecord(baseRows.get(id), localRows.get(id), remoteRows.get(id), domain, id);
+      if (row !== undefined) rows.push(row);
+    }
+    merged[store] = rows;
+  }
+  return merged;
+}
+
+function resetDatabaseTracking() {
+  databaseSnapshots.clear();
+  conflictedDatabases.clear();
+}
 
 function encodeBase64Text(value) {
   return btoa(unescape(encodeURIComponent(value)));
@@ -100,7 +209,12 @@ async function putFile(filePath, content, commitMessage) {
     body: JSON.stringify(body)
   });
   if (!response.ok) {
-    throw new Error(await responseError(response, `Unable to save ${filePath}`));
+    const message = await responseError(response, `Unable to save ${filePath}`);
+    const error = new Error(message);
+    if (response.status === 409 || (response.status === 422 && /\b(expected|conflict|sha|already exists)\b/i.test(message))) {
+      error.code = "GITHUB_CONTENT_CONFLICT";
+    }
+    throw error;
   }
   const result = await response.json();
   if (typeof result.content?.sha !== "string") {
@@ -183,6 +297,8 @@ async function fetchDatabase(domain) {
     throw new Error(`Custom-module database is missing for "${result.missingModules[0].Module_Name}".`);
   }
   Object.assign(state.db, result.records);
+  databaseSnapshots.set(domain, cloneData(result.records));
+  conflictedDatabases.delete(domain);
 }
 
 async function fetchAllDatabases() {
@@ -190,6 +306,11 @@ async function fetchAllDatabases() {
     Object.keys(DATABASE_SCHEMAS).map(domain => loadDatabase(domain))
   );
   Object.assign(state.db, ...results.map(result => result.records));
+  databaseSnapshots.clear();
+  conflictedDatabases.clear();
+  Object.keys(DATABASE_SCHEMAS).forEach((domain, index) => {
+    databaseSnapshots.set(domain, cloneData(results[index].records));
+  });
 
   const missingDomains = Object.keys(DATABASE_SCHEMAS)
     .filter((_, index) => results[index].missing);
@@ -210,13 +331,64 @@ async function fetchAllDatabases() {
 async function commitDatabaseNow(domain) {
   const schema = DATABASE_SCHEMAS[domain];
   if (!schema) throw new Error(`Unknown database: ${domain}`);
-  const content = await serializeDatabase(domain, state.db, state.dataKey);
-  await putFile(schema.path, content, `Update encrypted ${domain} database`);
+  if (conflictedDatabases.has(domain)) {
+    throw concurrentEditError(domain, `Concurrent updates to ${schema.path} could not be merged.`);
+  }
+
+  let base = cloneData(databaseSnapshots.get(domain) || captureDatabase(domain));
+  let snapshot = captureDatabase(domain);
+  let content = await serializeDatabase(domain, state.db, state.dataKey);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await putFile(schema.path, content, `Update encrypted ${domain} database`);
+      databaseSnapshots.set(domain, snapshot);
+      break;
+    } catch (error) {
+      if (error.code !== "GITHUB_CONTENT_CONFLICT") throw error;
+      if (domain === "customModules") {
+        throw concurrentEditError(domain, "Custom-module files changed on another device.");
+      }
+      if (attempt >= 2) {
+        throw concurrentEditError(domain, `${schema.path} keeps changing on GitHub.`);
+      }
+
+      let remote;
+      try {
+        const latestFile = await getFile(schema.path);
+        if (!latestFile) throw new Error("The latest workbook no longer exists.");
+        remote = await parseDatabase(latestFile.content, domain, state.dataKey);
+      } catch (loadError) {
+        throw concurrentEditError(
+          domain,
+          `GitHub reported a concurrent update, but the latest ${schema.path} could not be loaded: ${loadError.message}`
+        );
+      }
+
+      let merged;
+      try {
+        merged = mergeDatabase(domain, base, captureDatabase(domain), remote);
+      } catch (mergeError) {
+        throw concurrentEditError(domain, mergeError.message);
+      }
+      Object.assign(state.db, merged);
+      base = cloneData(remote);
+      snapshot = cloneData(merged);
+      databaseSnapshots.set(domain, cloneData(remote));
+      content = await serializeDatabase(domain, state.db, state.dataKey);
+    }
+  }
 
   if (domain !== "customModules") return;
   for (const module of state.db.customModules) {
     const moduleContent = await serializeCustomModule(module, state.dataKey);
-    await putFile(customModulePath(module.Module_ID), moduleContent, "Update encrypted custom-module database");
+    try {
+      await putFile(customModulePath(module.Module_ID), moduleContent, "Update encrypted custom-module database");
+    } catch (error) {
+      if (error.code === "GITHUB_CONTENT_CONFLICT") {
+        throw concurrentEditError(domain, `Custom-module data for "${module.Module_Name}" changed on another device.`);
+      }
+      throw error;
+    }
   }
   for (const moduleId of state.deletedCustomModuleIds) {
     await removeFile(customModulePath(moduleId));
@@ -248,5 +420,6 @@ export {
   writeKeyring,
   fetchDatabase,
   fetchAllDatabases,
-  commitDatabase
+  commitDatabase,
+  resetDatabaseTracking
 };

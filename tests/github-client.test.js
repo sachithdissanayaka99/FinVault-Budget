@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as XLSX from "xlsx";
 import { createWorkspaceKeyring } from "../js/core/crypto.js";
-import { parseDatabase } from "../js/db/excel-adapter.js";
+import { parseDatabase, serializeDatabase } from "../js/db/excel-adapter.js";
 import { state } from "../js/state.js";
-import { commitDatabase, getFile, putFile, validateGitHubAccess } from "../js/db/github-client.js";
+import {
+  commitDatabase,
+  fetchDatabase,
+  getFile,
+  putFile,
+  resetDatabaseTracking,
+  validateGitHubAccess
+} from "../js/db/github-client.js";
 import { uid } from "../js/core/utils.js";
 
 globalThis.XLSX = XLSX;
@@ -14,6 +21,66 @@ function jsonResponse(body, status = 200) {
     status,
     headers: { "Content-Type": "application/json" }
   });
+}
+
+async function setupSalaryConflictScenario(base, latestRemote, alwaysConflict = false) {
+  const previousFetch = globalThis.fetch;
+  const previousState = {
+    githubToken: state.githubToken,
+    dataKey: state.dataKey,
+    fileShas: state.fileShas,
+    db: state.db
+  };
+  const { dataKey } = await createWorkspaceKeyring("merge-test");
+  const path = "/repos/sachithdissanayaka99/FinVault-Budget/contents/data/salary.xlsx";
+  const requests = [];
+  let latestContent = await serializeDatabase("salary", base, dataKey);
+  let latestSha = "base-sha";
+  state.githubToken = "github_pat_test-only";
+  state.dataKey = dataKey;
+  state.fileShas = {};
+  state.db = { salaries: [], allocations: [], monthlyHistory: [] };
+  resetDatabaseTracking();
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    const method = options.method || "GET";
+    if (url.pathname !== path) throw new Error(`Unexpected GitHub request: ${method} ${url}`);
+    requests.push({ method, body: options.body ? JSON.parse(options.body) : null });
+
+    if (method === "GET") {
+      return jsonResponse({ content: latestContent, encoding: "base64", sha: latestSha });
+    }
+
+    if (method !== "PUT") throw new Error(`Unexpected GitHub method: ${method}`);
+    const body = JSON.parse(options.body);
+    if (alwaysConflict || body.sha !== latestSha) {
+      latestSha = `remote-sha-${requests.length}`;
+      return jsonResponse({ message: "sha does not match" }, 409);
+    }
+    latestContent = body.content;
+    latestSha = `saved-sha-${requests.length}`;
+    return jsonResponse({ content: { sha: latestSha } });
+  };
+
+  await fetchDatabase("salary");
+  latestContent = await serializeDatabase("salary", latestRemote, dataKey);
+  latestSha = "remote-sha";
+
+  return {
+    requests,
+    dataKey,
+    cleanup() {
+      globalThis.fetch = previousFetch;
+      state.githubToken = previousState.githubToken;
+      state.dataKey = previousState.dataKey;
+      state.fileShas = previousState.fileShas;
+      state.db = previousState.db;
+      resetDatabaseTracking();
+    },
+    getLatestDatabase() {
+      return parseDatabase(latestContent, "salary", dataKey);
+    }
+  };
 }
 
 test("GitHub Contents API uses the in-memory token for repository reads and writes", async () => {
@@ -148,6 +215,80 @@ test("rapid salary saves serialize against the latest GitHub file SHA and retain
     state.dataKey = previousState.dataKey;
     state.fileShas = previousState.fileShas;
     state.db = previousState.db;
+  }
+});
+
+test("stale salary saves merge independent local and remote field edits", async () => {
+  const base = {
+    salaries: [{ ID: "income", Source_Name: "Salary", Amount: 100, Notes: "base" }],
+    allocations: [],
+    monthlyHistory: []
+  };
+  const remote = {
+    salaries: [{ ID: "income", Source_Name: "Salary", Amount: 125, Notes: "base" }],
+    allocations: [],
+    monthlyHistory: []
+  };
+  const scenario = await setupSalaryConflictScenario(base, remote);
+
+  try {
+    state.db.salaries[0].Notes = "local note";
+    await commitDatabase("salary");
+
+    const saved = await scenario.getLatestDatabase();
+    assert.deepEqual(saved.salaries[0], {
+      ID: "income",
+      Source_Name: "Salary",
+      Amount: 125,
+      Notes: "local note"
+    });
+    assert.equal(scenario.requests.filter(request => request.method === "PUT").length, 2);
+    assert.equal(scenario.requests[3].body.sha, "remote-sha-2");
+  } finally {
+    scenario.cleanup();
+  }
+});
+
+test("conflicting salary field edits are preserved locally and block subsequent saves", async () => {
+  const base = {
+    salaries: [{ ID: "income", Source_Name: "Salary", Amount: 100 }],
+    allocations: [],
+    monthlyHistory: []
+  };
+  const remote = {
+    salaries: [{ ID: "income", Source_Name: "Salary", Amount: 125 }],
+    allocations: [],
+    monthlyHistory: []
+  };
+  const scenario = await setupSalaryConflictScenario(base, remote);
+
+  try {
+    state.db.salaries[0].Amount = 110;
+    await assert.rejects(commitDatabase("salary"), /Conflicting edits to record income.*Amount/);
+    assert.equal(state.db.salaries[0].Amount, 110);
+    assert.equal(scenario.requests.filter(request => request.method === "PUT").length, 1);
+    await assert.rejects(commitDatabase("salary"), /could not be merged/);
+    assert.equal(scenario.requests.filter(request => request.method === "PUT").length, 1);
+  } finally {
+    scenario.cleanup();
+  }
+});
+
+test("salary saves stop after repeated GitHub SHA conflicts", async () => {
+  const base = {
+    salaries: [{ ID: "income", Source_Name: "Salary", Amount: 100 }],
+    allocations: [],
+    monthlyHistory: []
+  };
+  const scenario = await setupSalaryConflictScenario(base, base, true);
+
+  try {
+    state.db.salaries[0].Amount = 110;
+    await assert.rejects(commitDatabase("salary"), /keeps changing on GitHub/);
+    assert.equal(scenario.requests.filter(request => request.method === "PUT").length, 3);
+    assert.equal(scenario.requests.filter(request => request.method === "GET").length, 3);
+  } finally {
+    scenario.cleanup();
   }
 });
 

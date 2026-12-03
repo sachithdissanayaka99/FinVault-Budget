@@ -1,5 +1,5 @@
 import { rewrapWorkspaceKey, unwrapWorkspaceKey } from "../core/crypto.js";
-import { validateGitHubAccess, readKeyring, writeKeyring } from "../db/github-client.js";
+import { validateGitHubAccess, readKeyring, resetDatabaseTracking, writeKeyring } from "../db/github-client.js";
 import { initializeWorkspace } from "../db/provisioner.js";
 import { state } from "../state.js";
 import { closeDrawer } from "../ui/drawer.js";
@@ -32,6 +32,7 @@ function clearWorkspaceSession() {
   state.dataKey = null;
   state.keyring = null;
   state.fileShas = {};
+  resetDatabaseTracking();
 }
 
 function showMigrationError(message) {
