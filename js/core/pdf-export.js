@@ -1,151 +1,191 @@
-import { state } from '../state.js';
-import { getRemainingCapacity } from './budget-guard.js';
-import { formatCurrency, todayISO } from './utils.js';
+import { currentYM, state } from "../state.js";
+import { closeDrawer } from "../ui/drawer.js";
+import { showToast } from "../ui/toast.js";
+import { fmt, todayStr } from "./utils.js";
 
-export function exportExecutiveStatementPdf() {
-  if (!window.jspdf || !window.jspdf.jsPDF) {
-    throw new Error('jsPDF library is not loaded in index.html.');
-  }
+function exportPdf(reportType) {
+    closeDrawer();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const ym = document.getElementById("activeMonth").value || currentYM;
 
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-  const currency = state.session.currency || 'LKR';
-  const { incomes, allocations, occasions, loans } = state.domain;
-  const cap = getRemainingCapacity(incomes, allocations);
+    const addHeader = (title, subtitle) => {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 210, 26, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(title, 14, 12);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.text(`${subtitle}  |  Generated: ${todayStr()}`, 14, 19);
+      doc.setTextColor(15, 23, 42);
+    };
 
-  let y = 44;
-  const left = 40;
-  const pageWidth = doc.internal.pageSize.getWidth();
+    let y = 34;
 
-  const checkPage = (needed = 40) => {
-    if (y + needed > 780) {
-      doc.addPage();
-      y = 44;
-    }
-  };
-
-  // Header Banner
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, pageWidth, 76, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text('FineVault-Budget Executive Statement', left, 34);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text(
-    `Workspace: ${state.session.owner}/${state.session.repo}  |  Generated: ${todayISO()}  |  User: ${state.session.displayName}`,
-    left,
-    54
-  );
-
-  y = 102;
-  doc.setTextColor(15, 23, 42);
-
-  // KPI Summary
-  const totalSpent = allocations.reduce((s, a) => s + (Number(a.spentAmount) || 0), 0);
-  const loanRemaining = loans.reduce((s, l) => {
-    const total = Number(l.totalPayable) || 0;
-    const paid = (Number(l.paidInstallments) || 0) * (Number(l.installmentAmount) || 0);
-    return s + Math.max(0, total - paid);
-  }, 0);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('1. Executive Summary', left, y);
-  y += 18;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text(`Monthly Income Capacity: ${formatCurrency(cap.totalIncome, currency)}`, left, y);
-  doc.text(`Total Monthly Allocated: ${formatCurrency(cap.totalAllocated, currency)}`, 300, y);
-  y += 16;
-  doc.text(`Current Cycle Spent: ${formatCurrency(totalSpent, currency)}`, left, y);
-  doc.text(`Unallocated Capacity: ${formatCurrency(cap.remainingCapacity, currency)}`, 300, y);
-  y += 16;
-  doc.text(`Outstanding Loan Balance: ${formatCurrency(loanRemaining, currency)}`, left, y);
-  y += 28;
-
-  // Allocations Table
-  checkPage(60);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('2. Recurring Allocations', left, y);
-  y += 18;
-  doc.setFontSize(9);
-  doc.text('Title', left, y);
-  doc.text('Category', 200, y);
-  doc.text('Budgeted', 310, y);
-  doc.text('Spent', 405, y);
-  doc.text('Status', 495, y);
-  y += 6;
-  doc.line(left, y, pageWidth - left, y);
-  y += 14;
-
-  doc.setFont('helvetica', 'normal');
-  if (allocations.length === 0) {
-    doc.text('No recurring allocations recorded.', left, y);
-    y += 18;
-  } else {
-    for (const a of allocations) {
-      checkPage(20);
-      doc.text(String(a.title || '').slice(0, 26), left, y);
-      doc.text(String(a.category || 'General').slice(0, 16), 200, y);
-      doc.text(formatCurrency(a.budgetedAmount, currency), 310, y);
-      doc.text(formatCurrency(a.spentAmount, currency), 405, y);
-      doc.text(String(a.status || 'active').toUpperCase(), 495, y);
-      y += 16;
-    }
-  }
-  y += 14;
-
-  // Occasions Section
-  checkPage(60);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('3. Occasion Budgets', left, y);
-  y += 18;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  if (occasions.length === 0) {
-    doc.text('No occasions recorded.', left, y);
-    y += 18;
-  } else {
-    for (const occ of occasions) {
-      checkPage(20);
-      const expPaid = state.domain.occasionExpenses
-        .filter((e) => e.occasionId === occ.id)
-        .reduce((s, e) => s + (Number(e.paidAmount) || 0), 0);
-      doc.text(
-        `${occ.title} (${occ.eventDate || 'No date'}) — Budget: ${formatCurrency(occ.targetBudget, currency)} | Paid: ${formatCurrency(expPaid, currency)}`,
-        left,
-        y
+    if (reportType === "monthly" || reportType === "summary") {
+      addHeader(
+        reportType === "summary" ? "EXECUTIVE FINANCIAL SUMMARY" : "MONTHLY FINANCIAL STATEMENT",
+        `Period: ${ym}`
       );
-      y += 16;
-    }
-  }
-  y += 14;
 
-  // Loans Section
-  checkPage(60);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('4. Loan Facilities', left, y);
-  y += 18;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  if (loans.length === 0) {
-    doc.text('No loan facilities recorded.', left, y);
-  } else {
-    for (const l of loans) {
-      checkPage(20);
-      doc.text(
-        `${l.title} (${l.lender}) — Installments: ${l.paidInstallments || 0}/${l.totalInstallments} @ ${formatCurrency(l.installmentAmount, currency)}`,
-        left,
-        y
-      );
-      y += 16;
+      const mSals = state.db.salaries.filter(s => s.Month === ym);
+      const mAllocs = state.db.allocations.filter(a => a.Month === ym);
+      const totSal = mSals.reduce((s, r) => s + Number(r.Amount || 0), 0);
+      const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
+      const savActual = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Income & Allocations (${ym})`, 14, y);
+      y += 3;
+
+      doc.autoTable({
+        startY: y,
+        head: [["Source", "Date", "Amount", "Notes"]],
+        body: mSals.length
+          ? mSals.map(s => [s.Source_Name, s.Date, fmt(s.Amount), s.Notes || "-"])
+          : [["No income entries recorded", "-", "0.00", "-"]],
+        foot: [["Total Income", "", fmt(totSal), ""]],
+        theme: "grid",
+        headStyles: { fillColor: [15, 23, 42], fontSize: 8.5 },
+        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8.5 },
+        styles: { fontSize: 8.5 }
+      });
+      y = doc.lastAutoTable.finalY + 8;
+
+      doc.autoTable({
+        startY: y,
+        head: [["Allocation / Task", "Type", "Target", "Actual Used", "Status"]],
+        body: mAllocs.length
+          ? mAllocs.map(a => [a.Category_Name, a.Bucket_Type, fmt(a.Allocated_Amount), fmt(a.Actual_Used), a.Status])
+          : [["No allocations recorded", "-", "0.00", "0.00", "-"]],
+        foot: [["Total Allocated / Savings Achieved", "", fmt(totAlloc), fmt(savActual), ""]],
+        theme: "grid",
+        headStyles: { fillColor: [15, 118, 110], fontSize: 8.5 },
+        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8.5 },
+        styles: { fontSize: 8.5 }
+      });
+      y = doc.lastAutoTable.finalY + 10;
+
+      if (state.db.monthlyHistory.length) {
+        doc.setFont("helvetica", "bold");
+        doc.text("Historical Monthly Performance", 14, y);
+        y += 3;
+        doc.autoTable({
+          startY: y,
+          head: [["Month", "Income", "Expenses", "Savings Achieved", "Status", "Notes"]],
+          body: state.db.monthlyHistory.map(h => [h.Month, fmt(h.Total_Salary), fmt(h.Total_Expenses), fmt(h.Savings_Achieved), h.Goal_Status, h.Notes || "-"]),
+          theme: "grid",
+          headStyles: { fillColor: [30, 41, 59], fontSize: 8 },
+          styles: { fontSize: 8 }
+        });
+        y = doc.lastAutoTable.finalY + 10;
+      }
     }
+
+    if (reportType === "occasions" || reportType === "summary") {
+      if (reportType === "occasions") {
+        addHeader("OCCASION & TRIP EXPENSE PLAN", "Planned vs. Executed Breakdown");
+        y = 34;
+      } else if (y > 220) {
+        doc.addPage();
+        y = 20;
+      }
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text("Occasion Budgets & Itemized Execution", 14, y);
+      y += 4;
+
+      if (!state.db.occasions.length) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.text("No occasion plans recorded.", 14, y + 4);
+        y += 12;
+      } else {
+        state.db.occasions.forEach(occ => {
+          const items = state.db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID);
+          const paidSum = items.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+
+          doc.autoTable({
+            startY: y,
+            head: [[`${occ.Occasion_Name} (${occ.Event_Date})`, "Planned", "Paid", "Status", "Notes"]],
+            body: items.length
+              ? items.map(e => [e.Item_Name, fmt(e.Planned_Amount), fmt(e.Paid_Amount), e.Status, e.Notes || "-"])
+              : [["No itemized expenses", "0.00", "0.00", "-", "-"]],
+            foot: [[`Total Budget: ${fmt(occ.Total_Budget)}`, "", `Spent: ${fmt(paidSum)}`, `Rem: ${fmt(Number(occ.Total_Budget) - paidSum)}`, ""]],
+            theme: "grid",
+            headStyles: { fillColor: [15, 23, 42], fontSize: 8.5 },
+            footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold", fontSize: 8.5 },
+            styles: { fontSize: 8 }
+          });
+          y = doc.lastAutoTable.finalY + 8;
+        });
+      }
+    }
+
+    if (reportType === "loans" || reportType === "summary") {
+      if (reportType === "loans") {
+        addHeader("LOAN & INSTALLMENT STATEMENT", "Principal, Balances & Payment Ledger");
+        y = 34;
+      } else if (y > 220) {
+        doc.addPage();
+        y = 20;
+      }
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text("Loan Facilities Overview", 14, y);
+      y += 3;
+
+      doc.autoTable({
+        startY: y,
+        head: [["Facility", "Principal", "Installment", "Paid", "Balance", "Next Due", "Status"]],
+        body: state.db.loans.length
+          ? state.db.loans.map(l => [
+              l.Loan_Name,
+              fmt(l.Total_Amount),
+              fmt(l.Installment_Amount),
+              fmt(l.Amount_Paid),
+              fmt(Math.max(0, Number(l.Total_Amount) - Number(l.Amount_Paid))),
+              l.Next_Due_Date || "-",
+              l.Status
+            ])
+          : [["No loan facilities recorded", "-", "-", "-", "-", "-", "-"]],
+        theme: "grid",
+        headStyles: { fillColor: [15, 23, 42], fontSize: 8 },
+        styles: { fontSize: 8 }
+      });
+      y = doc.lastAutoTable.finalY + 8;
+
+      if (state.db.loanPayments.length) {
+        doc.setFont("helvetica", "bold");
+        doc.text("Installment Payment Ledger", 14, y);
+        y += 3;
+        doc.autoTable({
+          startY: y,
+          head: [["Date", "Loan Facility", "Amount Paid", "Comment"]],
+          body: state.db.loanPayments.map(p => {
+            const ln = state.db.loans.find(l => l.Loan_ID === p.Loan_ID);
+            return [p.Payment_Date, ln ? ln.Loan_Name : p.Loan_ID, fmt(p.Amount_Paid), p.Comment || "-"];
+          }),
+          theme: "grid",
+          headStyles: { fillColor: [15, 118, 110], fontSize: 8 },
+          styles: { fontSize: 8 }
+        });
+      }
+    }
+
+    const fileMap = {
+      monthly: `Monthly_Statement_${ym}.pdf`,
+      occasions: `Occasion_Plan_${todayStr()}.pdf`,
+      loans: `Loan_Statement_${todayStr()}.pdf`,
+      summary: `Executive_Financial_Summary_${todayStr()}.pdf`
+    };
+    doc.save(fileMap[reportType] || "Financial_Report.pdf");
+    showToast("PDF downloaded");
   }
 
-  doc.save(`FineVault_Statement_${todayISO()}.pdf`);
-}
+export { exportPdf };

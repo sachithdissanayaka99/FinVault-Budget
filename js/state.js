@@ -1,92 +1,27 @@
-// RAM-only application state (never persists WDK, PAT, or decrypted records to disk)
-
-const initialDomain = () => ({
-  users: [],
-  incomes: [],
-  allocations: [],
-  allocationHistory: [],
-  occasions: [],
-  occasionExpenses: [],
-  loans: [],
-  loanPayments: [],
-  chatMessages: [],
-  customModules: [] // [{ id, slug, fileName, title, icon, description, fields, entries }]
-});
-
-export const state = {
-  session: {
-    isAuthenticated: false,
-    role: 'member', // 'admin' | 'member'
-    username: '',
-    displayName: '',
-    owner: '',
-    repo: '',
-    branch: 'main',
-    pat: '',
-    wdk: null, // CryptoKey (AES-256-GCM) held strictly in RAM
-    currency: 'LKR',
-    emailjs: {
-      serviceId: '',
-      templateId: '',
-      publicKey: ''
-    }
-  },
-  shas: {
-    users: null,
-    income_allocations: null,
-    occasions: null,
-    loans: null,
-    chat: null,
-    custom: {} // { [fileName]: sha }
-  },
-  domain: initialDomain(),
-  activeView: 'auth',
-  activeCustomSlug: null,
-  isSyncing: false
+const state = {
+  fileShas: {},
+  githubToken: "",
+  dataKey: null,
+  keyring: null,
+  currentSession: null,
+  editingMessageId: null,
+  deletedCustomModuleIds: [],
+  db: {
+    users: [],           // { User_ID, Full_Name, Username, Password_Hash, Status, Vault_Token, Created_At }
+    salaries: [],        // { ID, Month, Source_Name, Amount, Date, Notes }
+    allocations: [],     // { ID, Month, Category_Name, Bucket_Type, Allocated_Amount, Actual_Used, Status, Notes }
+    monthlyHistory: [],  // { ID, Month, Total_Salary, Total_Allocated, Total_Expenses, Savings_Achieved, Goal_Status, Saved_On, Notes }
+    occasions: [],       // { Occasion_ID, Occasion_Name, Event_Date, Total_Budget, Status, Notes }
+    occasionExpenses: [],// { Expense_ID, Occasion_ID, Item_Name, Planned_Amount, Paid_Amount, Status, Notes }
+    loans: [],           // { Loan_ID, Loan_Name, Total_Amount, Installment_Amount, Total_Installments, Paid_Installments, Amount_Paid, Next_Due_Date, Status, Notes }
+    loanPayments: [],    // { Payment_ID, Loan_ID, Month, Amount_Paid, Payment_Date, Comment }
+    customModules: [],   // { Module_ID, Module_Name, Columns: [...], Rows: [...] }
+    chatMessages: []     // { Message_ID, Sender_Username, Sender_Name, Message_Text, Timestamp, Edited }
+  }
 };
 
-const listeners = new Set();
+const now = new Date();
 
-export function subscribe(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-export function notifyStateChange(topic = 'all') {
-  listeners.forEach((fn) => {
-    try {
-      fn(state, topic);
-    } catch (err) {
-      console.error('State subscriber error:', err);
-    }
-  });
-}
-
-export function resetState() {
-  state.session = {
-    isAuthenticated: false,
-    role: 'member',
-    username: '',
-    displayName: '',
-    owner: state.session.owner,
-    repo: state.session.repo,
-    branch: 'main',
-    pat: '',
-    wdk: null,
-    currency: 'LKR',
-    emailjs: { serviceId: '', templateId: '', publicKey: '' }
-  };
-  state.shas = {
-    users: null,
-    income_allocations: null,
-    occasions: null,
-    loans: null,
-    chat: null,
-    custom: {}
-  };
-  state.domain = initialDomain();
-  state.activeView = 'auth';
-  state.activeCustomSlug = null;
-  state.isSyncing = false;
-  notifyStateChange('reset');
-}
+export { currentYM, state };

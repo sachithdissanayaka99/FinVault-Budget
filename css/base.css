@@ -1,0 +1,99 @@
+* {
+  box-sizing: border-box;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--slate-100);
+  color: var(--obsidian);
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden { display: none !important; }
+
+.btn {
+  background: var(--obsidian);
+  color: var(--white);
+  border: none;
+  border-radius: 9px;
+  padding: 0.58rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-accent { background: var(--teal-700); }
+.btn-success { background: var(--emerald-700); }
+.btn-outline { background: var(--white); color: var(--slate-900); border: 1px solid var(--slate-200); }
+.btn-danger { background: var(--red-50); color: var(--red-700); }
+.btn-warn { background: var(--amber-50); color: var(--amber-700); }
+.btn-xs { padding: 0.34rem 0.58rem; font-size: 0.74rem; border-radius: 7px; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.7rem;
+}
+@media (min-width: 640px) {
+  .form-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.field { margin-bottom: 0.7rem; }
+.form-grid .field { margin-bottom: 0; }
+.field label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--slate-700);
+  margin-bottom: 0.28rem;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 0.6rem 0.72rem;
+  border: 1px solid var(--slate-200);
+  border-radius: 9px;
+  font-size: 0.88rem;
+  background: var(--white);
+  color: var(--obsidian);
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--teal-600);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0 -0.2rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.81rem;
+}
+th, td {
+  padding: 0.62rem 0.5rem;
+  border-bottom: 1px solid var(--slate-200);
+  text-align: left;
+  vertical-align: middle;
+}
+th {
+  background: var(--slate-50);
+  color: var(--slate-500);
+  font-weight: 700;
+  font-size: 0.71rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+tr:last-child td { border-bottom: none; }
+.actions-cell { display: flex; gap: 0.32rem; flex-wrap: nowrap; }

@@ -1,139 +1,199 @@
-import { state } from '../state.js';
-import { bytesToBase64, base64ToBytes } from '../core/utils.js';
+import { state } from "../state.js";
+import {
+  parseCustomModule,
+  parseDatabase,
+  serializeCustomModule,
+  serializeDatabase
+} from "./excel-adapter.js";
+import { customModulePath, DATABASE_SCHEMAS, KEYRING_PATH } from "./schema-registry.js";
 
-const API_BASE = 'https://api.github.com';
+const GITHUB_API_URL = "https://api.github.com";
+const GITHUB_OWNER = import.meta.env?.VITE_GITHUB_OWNER || "sachithdissanayaka99";
+const GITHUB_REPO = import.meta.env?.VITE_GITHUB_REPO || "FinVault-Budget";
+const REPOSITORY_PATH = `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}`;
 
-function buildHeaders(pat) {
-  return {
-    Authorization: `Bearer ${pat}`,
-    Accept: 'application/vnd.github+json',
-    'Content-Type': 'application/json',
-    'X-GitHub-Api-Version': '2022-11-28'
-  };
+function encodeBase64Text(value) {
+  return btoa(unescape(encodeURIComponent(value)));
 }
 
-function getRepoCoords(overrides = {}) {
-  const owner = overrides.owner || state.session.owner;
-  const repo = overrides.repo || state.session.repo;
-  const pat = overrides.pat || state.session.pat;
-  const branch = overrides.branch || state.session.branch || 'main';
-  if (!owner || !repo || !pat) {
-    throw new Error('Missing GitHub repository credentials in session.');
+function decodeBase64Text(value) {
+  return decodeURIComponent(escape(atob(value.replace(/\s/g, ""))));
+}
+
+function contentApiPath(filePath) {
+  const parts = String(filePath).split("/");
+  if (!filePath || parts.some(part => !part || part === "." || part === "..")) {
+    throw new Error("Invalid repository file path.");
   }
-  return { owner, repo, pat, branch };
+  return `${REPOSITORY_PATH}/contents/${parts.map(encodeURIComponent).join("/")}`;
 }
 
-export async function verifyRepoAccess({ owner, repo, pat }) {
-  const res = await fetch(`${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
-    headers: buildHeaders(pat),
-    cache: 'no-store'
+async function responseError(response, fallback) {
+  let message = "";
+  try {
+    const body = await response.json();
+    if (typeof body.message === "string") message = body.message;
+  } catch {
+    message = "";
+  }
+
+  if (response.status === 401) {
+    return "The access token is invalid or expired.";
+  }
+  if (response.status === 403) {
+    return "GitHub denied access. Check that the token has repository contents permission.";
+  }
+  if (response.status === 404) {
+    return "The workspace repository or requested file was not found. Check repository access and setup.";
+  }
+  return message ? `${fallback}: ${message}` : `${fallback} (HTTP ${response.status}).`;
+}
+
+async function githubRequest(path, options = {}) {
+  if (!state.githubToken) throw new Error("Please sign in again.");
+
+  const headers = new Headers(options.headers || {});
+  headers.set("Accept", "application/vnd.github+json");
+  headers.set("Authorization", `Bearer ${state.githubToken}`);
+  headers.set("X-GitHub-Api-Version", "2022-11-28");
+  if (options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  return fetch(`${GITHUB_API_URL}${path}`, {
+    ...options,
+    cache: "no-store",
+    headers
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Repository access failed (${res.status}).`);
-  }
-  return res.json();
 }
 
-export async function getFile(path, overrides = {}) {
-  const { owner, repo, pat, branch } = getRepoCoords(overrides);
-  const url = `${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`;
-
-  const res = await fetch(url, {
-    headers: buildHeaders(pat),
-    cache: 'no-store'
-  });
-
-  if (res.status === 404) {
-    return { exists: false, sha: null, bytes: null };
+async function validateGitHubAccess() {
+  const response = await githubRequest(REPOSITORY_PATH);
+  if (!response.ok) {
+    throw new Error(await responseError(response, "Unable to access the workspace"));
   }
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to read ${path} (${res.status}).`);
-  }
-
-  const data = await res.json();
-  const cleanB64 = (data.content || '').replace(/\n/g, '');
-  return {
-    exists: true,
-    sha: data.sha,
-    bytes: base64ToBytes(cleanB64)
-  };
 }
 
-export async function putFile(path, bytes, message, sha = null, overrides = {}) {
-  const { owner, repo, pat, branch } = getRepoCoords(overrides);
-  const url = `${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`;
-
-  const payload = {
-    message,
-    content: bytesToBase64(bytes),
-    branch
-  };
-  if (sha) {
-    payload.sha = sha;
+async function getFile(filePath) {
+  const response = await githubRequest(contentApiPath(filePath));
+  if (response.status === 404) {
+    state.fileShas[filePath] = null;
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(await responseError(response, `Unable to access ${filePath}`));
   }
 
-  let res = await fetch(url, {
-    method: 'PUT',
-    headers: buildHeaders(pat),
-    body: JSON.stringify(payload)
-  });
+  const payload = await response.json();
+  if (typeof payload.content !== "string" || typeof payload.sha !== "string" || payload.encoding !== "base64") {
+    throw new Error(`GitHub returned an invalid file response for ${filePath}.`);
+  }
+  state.fileShas[filePath] = payload.sha;
+  return { content: payload.content.replace(/\s/g, ""), sha: payload.sha };
+}
 
-  // Auto-resolve SHA conflict once if another commit occurred
-  if (res.status === 409) {
-    const latest = await getFile(path, overrides);
-    if (latest.exists && latest.sha) {
-      payload.sha = latest.sha;
-      res = await fetch(url, {
-        method: 'PUT',
-        headers: buildHeaders(pat),
-        body: JSON.stringify(payload)
-      });
+async function putFile(filePath, content, commitMessage) {
+  const body = { message: commitMessage, content };
+  if (state.fileShas[filePath]) body.sha = state.fileShas[filePath];
+  const response = await githubRequest(contentApiPath(filePath), {
+    method: "PUT",
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    throw new Error(await responseError(response, `Unable to save ${filePath}`));
+  }
+  const result = await response.json();
+  if (typeof result.content?.sha !== "string") {
+    throw new Error("GitHub did not confirm the saved file.");
+  }
+  state.fileShas[filePath] = result.content.sha;
+}
+
+async function removeFile(filePath) {
+  const file = await getFile(filePath);
+  if (!file) return;
+  const response = await githubRequest(contentApiPath(filePath), {
+    method: "DELETE",
+    body: JSON.stringify({
+      message: "Remove encrypted custom-module database",
+      sha: file.sha
+    })
+  });
+  if (!response.ok) {
+    throw new Error(await responseError(response, `Unable to remove ${filePath}`));
+  }
+  state.fileShas[filePath] = null;
+}
+
+async function readKeyring() {
+  const file = await getFile(KEYRING_PATH);
+  if (!file) return null;
+  try {
+    return JSON.parse(decodeBase64Text(file.content));
+  } catch {
+    throw new Error("The encrypted workspace key file is invalid.");
+  }
+}
+
+async function writeKeyring(keyring) {
+  await putFile(
+    KEYRING_PATH,
+    encodeBase64Text(JSON.stringify(keyring)),
+    "Update encrypted workspace key"
+  );
+  state.keyring = keyring;
+}
+
+async function fetchDatabase(domain) {
+  const schema = DATABASE_SCHEMAS[domain];
+  if (!schema) throw new Error(`Unknown database: ${domain}`);
+  const file = await getFile(schema.path);
+  if (!file) throw new Error(`Database file is missing: ${schema.path}`);
+
+  const records = await parseDatabase(file.content, domain, state.dataKey);
+  if (domain === "customModules") {
+    state.db.customModules = records;
+    for (const module of state.db.customModules) {
+      const moduleFile = await getFile(customModulePath(module.Module_ID));
+      if (!moduleFile) {
+        throw new Error(`Custom-module database is missing for "${module.Module_Name}".`);
+      }
+      module.Rows = await parseCustomModule(moduleFile.content, module, state.dataKey);
     }
-  }
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to commit ${path} (${res.status}).`);
-  }
-
-  const result = await res.json();
-  return result.content?.sha || null;
-}
-
-export async function listDataDirectory(overrides = {}) {
-  const { owner, repo, pat, branch } = getRepoCoords(overrides);
-  const url = `${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/data?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`;
-
-  const res = await fetch(url, {
-    headers: buildHeaders(pat),
-    cache: 'no-store'
-  });
-
-  if (res.status === 404) return [];
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to list data/ directory (${res.status}).`);
-  }
-
-  const items = await res.json();
-  return Array.isArray(items) ? items : [];
-}
-
-export async function deleteFile(path, sha, message, overrides = {}) {
-  const { owner, repo, pat, branch } = getRepoCoords(overrides);
-  const url = `${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`;
-
-  const res = await fetch(url, {
-    method: 'DELETE',
-    headers: buildHeaders(pat),
-    body: JSON.stringify({ message, sha, branch })
-  });
-
-  if (!res.ok && res.status !== 404) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to delete ${path} (${res.status}).`);
+  } else {
+    Object.assign(state.db, records);
   }
 }
+
+async function fetchAllDatabases() {
+  for (const domain of Object.keys(DATABASE_SCHEMAS)) {
+    await fetchDatabase(domain);
+  }
+}
+
+async function commitDatabase(domain) {
+  const schema = DATABASE_SCHEMAS[domain];
+  if (!schema) throw new Error(`Unknown database: ${domain}`);
+  const content = await serializeDatabase(domain, state.db, state.dataKey);
+  await putFile(schema.path, content, `Update encrypted ${domain} database`);
+
+  if (domain !== "customModules") return;
+  for (const module of state.db.customModules) {
+    const moduleContent = await serializeCustomModule(module, state.dataKey);
+    await putFile(customModulePath(module.Module_ID), moduleContent, "Update encrypted custom-module database");
+  }
+  for (const moduleId of state.deletedCustomModuleIds) {
+    await removeFile(customModulePath(moduleId));
+  }
+  state.deletedCustomModuleIds = [];
+}
+
+export {
+  validateGitHubAccess,
+  getFile,
+  putFile,
+  readKeyring,
+  writeKeyring,
+  fetchDatabase,
+  fetchAllDatabases,
+  commitDatabase
+};

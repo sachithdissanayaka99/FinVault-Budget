@@ -1,0 +1,24 @@
+:root {
+  --obsidian: #17324d;
+  --slate-900: #23435f;
+  --slate-700: #3b5d78;
+  --slate-500: #627d96;
+  --slate-400: #8ba2b7;
+  --slate-200: #dce8f1;
+  --slate-100: #f2f7fb;
+  --slate-50: #f8fbfe;
+  --white: #ffffff;
+  --teal-700: #1565c0;
+  --teal-600: #1e88e5;
+  --teal-50: #e3f2fd;
+  --emerald-700: #2e7d32;
+  --emerald-50: #e8f5e9;
+  --amber-700: #b45309;
+  --amber-50: #fef3c7;
+  --red-700: #b91c1c;
+  --red-50: #fee2e2;
+  --radius: 12px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+

@@ -1,0 +1,264 @@
+/* ==================== DRAWER MENU ==================== */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 90;
+  display: none;
+  justify-content: flex-end;
+}
+.drawer-backdrop.open { display: flex; }
+
+.drawer-panel {
+  width: 290px;
+  max-width: 85vw;
+  background: var(--white);
+  height: 100%;
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: -8px 0 28px rgba(15, 23, 42, 0.18);
+  animation: slideLeft 0.18s ease;
+}
+@keyframes slideLeft { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+.drawer-group-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--slate-400);
+  margin: 0.75rem 0 0.45rem 0.5rem;
+}
+
+.drawer-item {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  padding: 0.7rem 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--slate-900);
+  cursor: pointer;
+  text-align: left;
+}
+.drawer-item:hover { background: var(--slate-100); }
+.drawer-item.danger { color: var(--red-700); }
+.drawer-item.danger:hover { background: var(--red-50); }
+
+/* ==================== KPI CARDS ==================== */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+@media (min-width: 680px) {
+  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+.kpi {
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+  box-shadow: var(--shadow-sm);
+}
+.kpi .lbl {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--slate-500);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kpi .val {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--obsidian);
+  margin-top: 0.25rem;
+  word-break: break-word;
+}
+.kpi .sub {
+  font-size: 0.72rem;
+  color: var(--slate-500);
+  margin-top: 0.2rem;
+}
+
+/* ==================== CARDS, FORMS & BUTTONS ==================== */
+.card {
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.card-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+}
+.card-hdr h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--obsidian);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.month-bar {
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+}
+.month-bar input[type="month"] {
+  width: auto;
+  font-weight: 700;
+  color: var(--obsidian);
+  padding: 0.42rem 0.6rem;
+}
+
+.pbar {
+  background: var(--slate-200);
+  border-radius: 999px;
+  height: 7px;
+  width: 100%;
+  overflow: hidden;
+  margin-top: 7px;
+}
+.pfill {
+  background: var(--teal-600);
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.pfill.over { background: #dc2626; }
+.pfill.done { background: #16a34a; }
+
+.badge {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  display: inline-block;
+  white-space: nowrap;
+}
+.b-green { background: var(--emerald-50); color: var(--emerald-700); }
+.b-yellow { background: var(--amber-50); color: var(--amber-700); }
+.b-red { background: var(--red-50); color: var(--red-700); }
+.b-teal { background: var(--teal-50); color: var(--teal-700); }
+
+
+.item-box {
+  border: 1px solid var(--slate-200);
+  border-radius: 11px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+  background: var(--slate-50);
+}
+.item-box-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.item-title { font-weight: 700; font-size: 0.92rem; color: var(--obsidian); }
+.item-meta { font-size: 0.77rem; color: var(--slate-500); margin-top: 3px; }
+
+/* ==================== SLIDE-UP MODAL ==================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 100;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .modal-backdrop { align-items: center; padding: 1rem; }
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-sheet {
+  background: var(--white);
+  width: 100%;
+  max-width: 500px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+  padding: 1.2rem;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22);
+  animation: slideUp 0.18s ease;
+}
+@media (min-width: 640px) {
+  .modal-sheet { border-radius: 14px; }
+}
+@keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.modal-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.95rem;
+}
+.modal-hdr h3 { margin: 0; font-size: 1rem; color: var(--obsidian); }
+.close-x {
+  background: var(--slate-100);
+  border: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--slate-700);
+  cursor: pointer;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 1.4rem 0.5rem;
+  color: var(--slate-500);
+  font-size: 0.82rem;
+}
+
+/* Subtle action toast */
+.toast {
+  position: fixed;
+  bottom: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--obsidian);
+  color: var(--white);
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  z-index: 120;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; }

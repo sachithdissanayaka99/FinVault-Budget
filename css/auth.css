@@ -1,0 +1,114 @@
+/* ==================== AUTHENTICATION SCREEN ==================== */
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: linear-gradient(145deg, #eaf4fc 0%, #e8f5e9 100%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--white);
+  border-radius: 16px;
+  padding: 2rem 1.75rem;
+  border: 1px solid rgba(25, 118, 210, 0.12);
+  box-shadow: 0 20px 44px rgba(31, 74, 108, 0.14);
+}
+
+.auth-logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0.6rem;
+}
+
+.auth-brand {
+  color: var(--obsidian);
+  font-size: 0.9rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.auth-intro {
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.auth-intro h1 {
+  color: var(--obsidian);
+  font-size: 1.5rem;
+  margin: 0 0 0.4rem;
+}
+
+.auth-intro p {
+  color: var(--slate-500);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.auth-intro p {
+  margin: 0;
+}
+
+.emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: var(--obsidian);
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.emblem.sm {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--slate-100);
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+}
+
+.auth-tab {
+  border: none;
+  background: transparent;
+  padding: 0.55rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--slate-500);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.auth-tab.active {
+  background: var(--white);
+  color: var(--obsidian);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-msg {
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-bottom: 1rem;
+  line-height: 1.4;
+}
+.auth-msg.err { background: var(--red-50); color: var(--red-700); border: 1px solid #fecaca; }
+.auth-msg.ok { background: var(--emerald-50); color: var(--emerald-700); border: 1px solid #bbf7d0; }
+.auth-msg.warn { background: var(--amber-50); color: var(--amber-700); border: 1px solid #fde68a; }
+

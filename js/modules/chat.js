@@ -1,170 +1,148 @@
-import { state } from '../state.js';
-import { saveChat, loadAllDomainData } from '../db/excel-store.js';
-import { showToast } from '../ui/toast.js';
-import { escapeHtml, generateId, nowISO, formatDateTime } from '../core/utils.js';
+import { esc, nowTimestamp, uid } from "../core/utils.js";
+import { commitDatabase, fetchDatabase } from "../db/github-client.js";
+import { state } from "../state.js";
+import { showToast } from "../ui/toast.js";
 
-let isChatOpen = false;
-
-function ensureChatWidget() {
-  let root = document.getElementById('fvChatWidget');
-  if (!root) {
-    root = document.createElement('div');
-    root.id = 'fvChatWidget';
-    root.className = 'fv-chat-widget';
-    document.body.appendChild(root);
-  }
-  return root;
-}
-
-export function destroyChatWidget() {
-  const root = document.getElementById('fvChatWidget');
-  if (root) root.remove();
-  isChatOpen = false;
-}
-
-export function renderChatWidget() {
-  if (!state.session.isAuthenticated) {
-    destroyChatWidget();
-    return;
+function updateChatBadge() {
+    const badge = document.getElementById("chatCountBadge");
+    const count = state.db.chatMessages.length;
+    if (count > 0) {
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
   }
 
-  const root = ensureChatWidget();
-  const messages = (state.domain.chatMessages || []).filter((m) => !m.deleted);
-  const currentUser = state.session.username;
-
-  if (!isChatOpen) {
-    root.innerHTML = `
-      <button type="button" class="fv-chat-fab" id="fvChatOpenBtn" aria-label="Open Workspace Chat">
-        Chat (${messages.length})
-      </button>
-    `;
-    root.querySelector('#fvChatOpenBtn').addEventListener('click', () => {
-      isChatOpen = true;
-      renderChatWidget();
-    });
-    return;
+async function openChatDrawer() {
+    document.getElementById("chatBackdrop").classList.add("open");
+    renderChatMessages();
+    await refreshChatMessages(true);
   }
 
-  root.innerHTML = `
-    <div class="fv-chat-panel">
-      <div class="fv-chat-panel__head">
-        <strong>Encrypted Team Chat</strong>
-        <div class="fv-btn-group">
-          <button type="button" class="fv-btn fv-btn--sm" id="fvChatRefreshBtn" title="Sync">Sync</button>
-          <button type="button" class="fv-modal__close" id="fvChatCloseBtn">&times;</button>
+function closeChatDrawer() {
+    document.getElementById("chatBackdrop").classList.remove("open");
+    cancelEditChat();
+  }
+
+async function refreshChatMessages(silent = false) {
+    try {
+      await fetchDatabase("chat");
+      renderChatMessages();
+      updateChatBadge();
+      if (!silent) showToast("Messages updated");
+    } catch (_) {
+      if (!silent) showToast("Unable to refresh messages");
+    }
+  }
+
+function renderChatMessages() {
+    const container = document.getElementById("chatMessagesList");
+    if (!state.db.chatMessages.length) {
+      container.innerHTML = `<div class="empty-state" style="margin:auto;">No messages yet. Start a conversation with your team.</div>`;
+      return;
+    }
+
+    const myUser = String(state.currentSession?.username || "").toLowerCase();
+
+    container.innerHTML = state.db.chatMessages.map(m => {
+      const isMine = String(m.Sender_Username || "").toLowerCase() === myUser;
+      const senderDisplay = isMine
+        ? `You (${esc(m.Sender_Username)})`
+        : `${esc(m.Sender_Name || m.Sender_Username)} (@${esc(m.Sender_Username)})`;
+
+      return `
+        <div class="chat-msg-row ${isMine ? "mine" : "theirs"}">
+          <div class="chat-sender">${senderDisplay}</div>
+          <div class="chat-bubble">${esc(m.Message_Text)}</div>
+          <div class="chat-meta">
+            <span>${esc(m.Timestamp)}${m.Edited === "Yes" ? " (edited)" : ""}</span>
+            ${isMine ? `
+              <button type="button" class="chat-link-btn" onclick="startEditChat('${m.Message_ID}')">Edit</button>
+              <button type="button" class="chat-link-btn del" onclick="deleteChatMessage('${m.Message_ID}')">Delete</button>
+            ` : ""}
+          </div>
         </div>
-      </div>
+      `;
+    }).join("");
 
-      <div class="fv-chat-panel__body" id="fvChatMessages">
-        ${
-          messages.length === 0
-            ? '<p class="fv-muted">No messages yet. Start an AES-256-GCM encrypted thread.</p>'
-            : messages
-                .map((m) => {
-                  const isMine = m.sender === currentUser;
-                  return `
-                    <div class="fv-chat-msg ${isMine ? 'fv-chat-msg--mine' : ''}">
-                      <div class="fv-chat-msg__meta">
-                        <strong>${escapeHtml(m.senderDisplay || m.sender)}</strong>
-                        <span>${formatDateTime(m.createdAt)}${m.editedAt ? ' (edited)' : ''}</span>
-                      </div>
-                      <div class="fv-chat-msg__text">${escapeHtml(m.text)}</div>
-                      ${
-                        isMine
-                          ? `<div class="fv-chat-msg__actions">
-                              <button type="button" data-chat-edit="${escapeHtml(m.id)}">Edit</button>
-                              <button type="button" data-chat-del="${escapeHtml(m.id)}">Delete</button>
-                            </div>`
-                          : ''
-                      }
-                    </div>`;
-                })
-                .join('')
-        }
-      </div>
+    container.scrollTop = container.scrollHeight;
+  }
 
-      <form id="fvChatForm" class="fv-chat-panel__form">
-        <input type="text" id="fvChatInput" required placeholder="Write encrypted message..." autocomplete="off" />
-        <button type="submit" class="fv-btn fv-btn--primary fv-btn--sm">Send</button>
-      </form>
-    </div>
-  `;
+function startEditChat(msgId) {
+    const msg = state.db.chatMessages.find(m => m.Message_ID === msgId);
+    if (!msg) return;
+    state.editingMessageId = msgId;
+    document.getElementById("chatEditIndicator").classList.remove("hidden");
+    const input = document.getElementById("chatInput");
+    input.value = msg.Message_Text;
+    input.focus();
+  }
 
-  const bodyEl = root.querySelector('#fvChatMessages');
-  bodyEl.scrollTop = bodyEl.scrollHeight;
+function cancelEditChat() {
+    state.editingMessageId = null;
+    document.getElementById("chatEditIndicator").classList.add("hidden");
+    document.getElementById("chatInput").value = "";
+  }
 
-  root.querySelector('#fvChatCloseBtn').addEventListener('click', () => {
-    isChatOpen = false;
-    renderChatWidget();
-  });
-
-  root.querySelector('#fvChatRefreshBtn').addEventListener('click', async () => {
-    try {
-      await loadAllDomainData();
-      renderChatWidget();
-      showToast('Chat synced.', 'info', 2000);
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  });
-
-  // Send Message
-  root.querySelector('#fvChatForm').addEventListener('submit', async (e) => {
+async function handleChatSubmit(e) {
     e.preventDefault();
-    const input = root.querySelector('#fvChatInput');
+    const input = document.getElementById("chatInput");
+    const btn = document.getElementById("chatSendBtn");
     const text = input.value.trim();
-    if (!text) return;
+    if (!text || !state.currentSession) return;
 
-    input.value = '';
-    state.domain.chatMessages.push({
-      id: generateId('msg'),
-      sender: state.session.username,
-      senderDisplay: state.session.displayName,
-      text,
-      createdAt: nowISO(),
-      editedAt: null,
-      deleted: false
-    });
+    btn.disabled = true;
 
-    renderChatWidget();
     try {
-      await saveChat('feat(chat): post encrypted message');
+      // Pull latest workbook before writing to avoid overwriting concurrent edits
+      await fetchDatabase("chat");
+
+      if (state.editingMessageId) {
+        const target = state.db.chatMessages.find(m => m.Message_ID === state.editingMessageId);
+        if (target && String(target.Sender_Username).toLowerCase() === state.currentSession.username.toLowerCase()) {
+          target.Message_Text = text;
+          target.Edited = "Yes";
+        }
+        cancelEditChat();
+        renderChatMessages();
+        await commitDatabase("chat");
+        showToast("Message updated");
+      } else {
+        state.db.chatMessages.push({
+          Message_ID: uid("MSG"),
+          Sender_Username: state.currentSession.username,
+          Sender_Name: state.currentSession.fullName || state.currentSession.username,
+          Message_Text: text,
+          Timestamp: nowTimestamp(),
+          Edited: ""
+        });
+        input.value = "";
+        renderChatMessages();
+        updateChatBadge();
+        await commitDatabase("chat");
+      }
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(`Error: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      input.focus();
     }
-  });
+  }
 
-  // Edit Own Message
-  root.querySelectorAll('[data-chat-edit]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const msg = state.domain.chatMessages.find((m) => m.id === btn.dataset.chatEdit);
-      if (!msg) return;
-      const updated = prompt('Edit message:', msg.text);
-      if (!updated || updated.trim() === msg.text) return;
-      msg.text = updated.trim();
-      msg.editedAt = nowISO();
-      renderChatWidget();
-      try {
-        await saveChat('feat(chat): edit message');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-  });
+async function deleteChatMessage(msgId) {
+    if (!confirm("Delete this message?")) return;
+    try {
+      await fetchDatabase("chat");
+      state.db.chatMessages = state.db.chatMessages.filter(m => m.Message_ID !== msgId);
+      if (state.editingMessageId === msgId) cancelEditChat();
+      renderChatMessages();
+      updateChatBadge();
+      await commitDatabase("chat");
+      showToast("Message deleted");
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    }
+  }
 
-  // Delete Own Message
-  root.querySelectorAll('[data-chat-del]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const msg = state.domain.chatMessages.find((m) => m.id === btn.dataset.chatDel);
-      if (!msg || !confirm('Delete this message?')) return;
-      msg.deleted = true;
-      msg.updatedAt = nowISO();
-      renderChatWidget();
-      try {
-        await saveChat('chore(chat): delete message');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-  });
-}
+export { updateChatBadge, openChatDrawer, closeChatDrawer, refreshChatMessages, renderChatMessages, startEditChat, cancelEditChat, handleChatSubmit, deleteChatMessage };

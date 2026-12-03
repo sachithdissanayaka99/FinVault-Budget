@@ -1,0 +1,65 @@
+.MuiButton-root {
+  border-radius: 10px;
+  min-height: 36px;
+  letter-spacing: 0;
+}
+
+.MuiButton-containedPrimary {
+  background: linear-gradient(135deg, #1976d2, #218ad1);
+}
+
+.MuiButton-containedSuccess {
+  background: linear-gradient(135deg, #2e7d32, #388e3c);
+}
+
+.MuiOutlinedInput-root,
+.MuiNativeSelect-select {
+  border-radius: 10px;
+}
+
+.MuiTableContainer-root {
+  border-radius: 10px;
+}
+
+.MuiTableCell-root {
+  padding: 10px 12px;
+}
+
+.MuiTableRow-root:last-child .MuiTableCell-root {
+  border-bottom: 0;
+}
+
+.auth-intro {
+  margin: 0 0 1.25rem;
+  text-align: center;
+}
+
+.auth-intro h1 {
+  margin: 0;
+  color: #17324d;
+  font-size: 1.25rem;
+}
+
+.auth-intro p,
+.workspace-security-note {
+  color: #5b7085;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.workspace-security-note {
+  margin: 0 0 1rem;
+}
+
+.auth-shell {
+  background: linear-gradient(145deg, #eaf4fc 0%, #e8f5e9 100%);
+}
+
+.topbar,
+.chat-hdr {
+  background: linear-gradient(105deg, #164e7a, #1565c0);
+}
+
+.chat-msg-row.mine .chat-bubble {
+  background: #1976d2;
+}

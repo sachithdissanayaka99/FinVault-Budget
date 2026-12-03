@@ -1,174 +1,220 @@
-import { state } from '../state.js';
-import { saveLoans } from '../db/excel-store.js';
-import { openModal, closeModal } from '../ui/modal.js';
-import { showToast } from '../ui/toast.js';
-import {
-  escapeHtml,
-  formatCurrency,
-  calcPercent,
-  generateId,
-  todayISO,
-  nowISO,
-  formatDate
-} from '../core/utils.js';
+import { addOneMonth, esc, fmt, todayStr, uid } from "../core/utils.js";
+import { persistAndRender } from "../main.js";
+import { state } from "../state.js";
+import { closeModal, openModal } from "../ui/modal.js";
 
-export function initLoansView() {
-  const root = document.getElementById('appRoot');
-  const container =
-    root.querySelector('#loansContent') ||
-    root.querySelector('[data-loans-root]') ||
-    root;
-
-  const currency = state.session.currency || 'LKR';
-  const loans = state.domain.loans || [];
-  const payments = [...(state.domain.loanPayments || [])].sort((a, b) =>
-    String(b.paymentDate || '').localeCompare(String(a.paymentDate || ''))
-  );
-
-  container.innerHTML = `
-    <div class="fv-section-head">
-      <div>
-        <h2>Loans & Installment Ledger</h2>
-        <p class="fv-muted">Track amortization progress and settle monthly loan installments.</p>
+function openLoanModal(loanId = null) {
+    const ln = loanId ? state.db.loans.find(l => l.Loan_ID === loanId) : null;
+    openModal(ln ? "Edit Loan Facility" : "Setup New Loan", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Loan / Facility Name</label>
+          <input type="text" id="fLnName" value="${esc(ln ? ln.Loan_Name : "")}" placeholder="Vehicle Lease, Personal Loan" />
+        </div>
+        <div class="field">
+          <label>Total Principal Amount</label>
+          <input type="number" id="fLnTotal" value="${ln ? ln.Total_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Monthly Installment</label>
+          <input type="number" id="fLnInst" value="${ln ? ln.Installment_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Total Installments</label>
+          <input type="number" id="fLnCount" value="${ln ? ln.Total_Installments : 12}" />
+        </div>
+        <div class="field">
+          <label>Amount Already Paid</label>
+          <input type="number" id="fLnPaid" value="${ln ? ln.Amount_Paid : 0}" />
+        </div>
+        <div class="field">
+          <label>Next Due Date</label>
+          <input type="date" id="fLnDue" value="${esc(ln ? ln.Next_Due_Date : todayStr())}" />
+        </div>
       </div>
-    </div>
-
-    <div class="fv-kpi-grid">
-      ${
-        loans.length === 0
-          ? '<div class="fv-card"><p class="fv-muted">No loans configured. Add loan facilities in Setup & Settings.</p></div>'
-          : loans
-              .map((l) => {
-                const paidCount = Number(l.paidInstallments) || 0;
-                const totalCount = Number(l.totalInstallments) || 1;
-                const instAmt = Number(l.installmentAmount) || 0;
-                const remainingBalance = Math.max(0, (totalCount - paidCount) * instAmt);
-                const pct = calcPercent(paidCount, totalCount);
-                const isClosed = paidCount >= totalCount || l.status === 'closed';
-
-                return `
-                  <div class="fv-card">
-                    <div class="fv-card-head">
-                      <div>
-                        <h3>${escapeHtml(l.title)}</h3>
-                        <small class="fv-muted">${escapeHtml(l.lender)} &bull; Due Day ${escapeHtml(l.dueDay || 1)}</small>
-                      </div>
-                      <span class="fv-badge ${isClosed ? 'fv-badge--ok' : ''}">${isClosed ? 'Closed' : 'Active'}</span>
-                    </div>
-                    <p>
-                      Installment: <strong>${formatCurrency(instAmt, currency)}</strong><br/>
-                      Progress: <strong>${paidCount} / ${totalCount}</strong> (${pct}%)<br/>
-                      Remaining Balance: <strong>${formatCurrency(remainingBalance, currency)}</strong>
-                    </p>
-                    <div class="fv-progress"><div class="fv-progress__bar" style="width:${pct}%"></div></div>
-                    ${
-                      !isClosed
-                        ? `<button type="button" class="fv-btn fv-btn--primary fv-btn--full" style="margin-top:12px;" data-pay-loan="${escapeHtml(l.id)}">
-                            Pay Installment #${paidCount + 1}
-                          </button>`
-                        : ''
-                    }
-                  </div>`;
-              })
-              .join('')
-      }
-    </div>
-
-    <div class="fv-card">
-      <h3>Installment Payment Ledger (${payments.length})</h3>
-      <div class="fv-table-wrap">
-        <table class="fv-table">
-          <thead>
-            <tr><th>Date</th><th>Loan Facility</th><th>Installment #</th><th>Amount Paid</th><th>Method / Ref</th></tr>
-          </thead>
-          <tbody>
-            ${
-              payments.length === 0
-                ? '<tr><td colspan="5" class="fv-muted">No loan payments recorded yet.</td></tr>'
-                : payments
-                    .map((p) => {
-                      const loan = loans.find((l) => l.id === p.loanId);
-                      return `
-                        <tr>
-                          <td>${formatDate(p.paymentDate)}</td>
-                          <td><strong>${escapeHtml(loan?.title || 'Loan')}</strong></td>
-                          <td>#${escapeHtml(p.installmentNo)}</td>
-                          <td>${formatCurrency(p.amountPaid, currency)}</td>
-                          <td>${escapeHtml(p.method || 'Bank Transfer')} ${p.notes ? `— ${escapeHtml(p.notes)}` : ''}</td>
-                        </tr>`;
-                    })
-                    .join('')
-            }
-          </tbody>
-        </table>
+      <div class="field" style="margin-top:0.7rem;">
+        <label>Notes</label>
+        <input type="text" id="fLnNotes" value="${esc(ln ? ln.Notes : "")}" placeholder="Account reference" />
       </div>
-    </div>
-  `;
+      <button class="btn" style="width:100%; margin-top:0.85rem;" onclick="saveLoanForm('${loanId || ""}')">
+        ${ln ? "Update Loan" : "Save Loan"}
+      </button>
+    `);
+  }
 
-  container.querySelectorAll('[data-pay-loan]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const loan = loans.find((l) => l.id === btn.dataset.payLoan);
-      if (!loan) return;
-      const nextNo = (Number(loan.paidInstallments) || 0) + 1;
+function saveLoanForm(loanId) {
+    const name = document.getElementById("fLnName").value.trim();
+    const total = Number(document.getElementById("fLnTotal").value);
+    const inst = Number(document.getElementById("fLnInst").value);
+    const count = Number(document.getElementById("fLnCount").value || 1);
+    const paid = Number(document.getElementById("fLnPaid").value || 0);
+    if (!name || total <= 0 || inst <= 0) return alert("Loan name, principal amount, and installment amount are required.");
 
-      openModal({
-        title: `Settle Installment #${nextNo} — ${loan.title}`,
-        bodyHtml: `
-          <form id="fvLoanPayForm" class="fv-form">
-            <label class="fv-field">
-              <span>Amount Paid (${escapeHtml(currency)})</span>
-              <input type="number" step="0.01" min="0.01" id="lpAmt" required value="${loan.installmentAmount}" />
-            </label>
-            <div class="fv-grid-2">
-              <label class="fv-field">
-                <span>Payment Date</span>
-                <input type="date" id="lpDate" required value="${todayISO()}" />
-              </label>
-              <label class="fv-field">
-                <span>Method</span>
-                <input type="text" id="lpMethod" value="Bank Transfer" />
-              </label>
-            </div>
-            <label class="fv-field">
-              <span>Reference / Notes</span>
-              <input type="text" id="lpNotes" placeholder="e.g. Receipt #4821" />
-            </label>
-            <button type="submit" class="fv-btn fv-btn--primary fv-btn--full">Confirm Installment Payment</button>
-          </form>
-        `,
-        onMount(modalEl) {
-          modalEl.querySelector('#fvLoanPayForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const amountPaid = Number(modalEl.querySelector('#lpAmt').value);
+    const isSettled = paid >= total;
+    const rec = {
+      Loan_ID: loanId || uid("LN"),
+      Loan_Name: name,
+      Total_Amount: total,
+      Installment_Amount: inst,
+      Total_Installments: count,
+      Paid_Installments: inst > 0 ? Math.min(count, Math.round(paid / inst)) : 0,
+      Amount_Paid: paid,
+      Next_Due_Date: document.getElementById("fLnDue").value || todayStr(),
+      Status: isSettled ? "Settled" : "Active",
+      Notes: document.getElementById("fLnNotes").value.trim()
+    };
 
-            loan.paidInstallments = nextNo;
-            if (loan.paidInstallments >= Number(loan.totalInstallments)) {
-              loan.status = 'closed';
-            }
-            loan.updatedAt = nowISO();
+    if (loanId) {
+      const idx = state.db.loans.findIndex(l => l.Loan_ID === loanId);
+      if (idx > -1) state.db.loans[idx] = rec;
+    } else {
+      state.db.loans.push(rec);
+    }
+    closeModal();
+    persistAndRender(`${loanId ? "Update" : "Setup"} loan: ${name}`, "loans");
+  }
 
-            state.domain.loanPayments.unshift({
-              id: generateId('lpay'),
-              loanId: loan.id,
-              installmentNo: nextNo,
-              amountPaid,
-              paymentDate: modalEl.querySelector('#lpDate').value,
-              method: modalEl.querySelector('#lpMethod').value.trim(),
-              notes: modalEl.querySelector('#lpNotes').value.trim(),
-              updatedAt: nowISO()
-            });
+function deleteLoan(loanId) {
+    if (!confirm("Delete this loan and its payment ledger?")) return;
+    state.db.loans = state.db.loans.filter(l => l.Loan_ID !== loanId);
+    state.db.loanPayments = state.db.loanPayments.filter(p => p.Loan_ID !== loanId);
+    persistAndRender(`Delete loan ${loanId}`, "loans");
+  }
 
-            try {
-              await saveLoans(`feat(loans): record installment #${nextNo} for ${loan.title}`);
-              closeModal();
-              initLoansView();
-              showToast(`Installment #${nextNo} recorded for ${loan.title}.`, 'success');
-            } catch (err) {
-              showToast(err.message, 'error');
-            }
-          });
-        }
-      });
+function openPayInstallmentModal(loanId) {
+    const ln = state.db.loans.find(l => l.Loan_ID === loanId);
+    if (!ln) return;
+    const rem = Math.max(0, Number(ln.Total_Amount) - Number(ln.Amount_Paid));
+    const defaultPay = Math.min(rem, Number(ln.Installment_Amount));
+
+    openModal(`Mark Installment Done — ${ln.Loan_Name}`, `
+      <p style="font-size:0.8rem; color:var(--slate-500); margin-top:0;">
+        Remaining Balance: <strong>${fmt(rem)}</strong>
+      </p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Installment Paid</label>
+          <input type="number" id="fPayAmt" value="${defaultPay}" />
+        </div>
+        <div class="field">
+          <label>Payment Date</label>
+          <input type="date" id="fPayDate" value="${todayStr()}" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.7rem;">
+        <label>Comment / Reference</label>
+        <input type="text" id="fPayComment" placeholder="Transfer reference or note" />
+      </div>
+      <button class="btn btn-success" style="width:100%; margin-top:0.85rem;" onclick="confirmInstallmentDone('${loanId}')">
+        Confirm Payment
+      </button>
+    `);
+  }
+
+function confirmInstallmentDone(loanId) {
+    const ln = state.db.loans.find(l => l.Loan_ID === loanId);
+    const amt = Number(document.getElementById("fPayAmt").value);
+    const pDate = document.getElementById("fPayDate").value || todayStr();
+    const comment = document.getElementById("fPayComment").value.trim();
+    if (!ln || amt <= 0) return alert("Enter a valid payment amount.");
+
+    ln.Amount_Paid = Number(ln.Amount_Paid) + amt;
+    ln.Paid_Installments = Number(ln.Paid_Installments || 0) + 1;
+    if (ln.Amount_Paid >= Number(ln.Total_Amount)) {
+      ln.Amount_Paid = Number(ln.Total_Amount);
+      ln.Status = "Settled";
+    } else {
+      ln.Next_Due_Date = addOneMonth(ln.Next_Due_Date);
+    }
+
+    state.db.loanPayments.push({
+      Payment_ID: uid("PAY"),
+      Loan_ID: loanId,
+      Month: pDate.slice(0, 7),
+      Amount_Paid: amt,
+      Payment_Date: pDate,
+      Comment: comment
     });
-  });
-}
+
+    closeModal();
+    persistAndRender(`Installment paid: ${ln.Loan_Name}`, "loans");
+  }
+
+function deleteLoanPayment(payId) {
+    const pay = state.db.loanPayments.find(p => p.Payment_ID === payId);
+    if (!pay || !confirm("Revert this installment payment?")) return;
+    const ln = state.db.loans.find(l => l.Loan_ID === pay.Loan_ID);
+    if (ln) {
+      ln.Amount_Paid = Math.max(0, Number(ln.Amount_Paid) - Number(pay.Amount_Paid));
+      ln.Paid_Installments = Math.max(0, Number(ln.Paid_Installments || 1) - 1);
+      if (ln.Amount_Paid < Number(ln.Total_Amount)) ln.Status = "Active";
+    }
+    state.db.loanPayments = state.db.loanPayments.filter(p => p.Payment_ID !== payId);
+    persistAndRender(`Revert payment ${payId}`, "loans");
+  }
+
+function renderLoansView() {
+    const totPrincipal = state.db.loans.reduce((s, l) => s + Number(l.Total_Amount || 0), 0);
+    const totPaid = state.db.loans.reduce((s, l) => s + Number(l.Amount_Paid || 0), 0);
+    const totRem = Math.max(0, totPrincipal - totPaid);
+    const monthlyCommitment = state.db.loans.filter(l => l.Status !== "Settled").reduce((s, l) => s + Number(l.Installment_Amount || 0), 0);
+
+    document.getElementById("loanKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Principal</div><div class="val">${fmt(totPrincipal)}</div></div>
+      <div class="kpi"><div class="lbl">Total Paid</div><div class="val">${fmt(totPaid)}</div></div>
+      <div class="kpi warn"><div class="lbl">Balance</div><div class="val">${fmt(totRem)}</div></div>
+      <div class="kpi"><div class="lbl">Monthly Due</div><div class="val">${fmt(monthlyCommitment)}</div></div>
+    `;
+
+    const container = document.getElementById("loansContainer");
+    if (!state.db.loans.length) {
+      container.innerHTML = `<div class="empty-state">No loan facilities configured.</div>`;
+    } else {
+      container.innerHTML = state.db.loans.map(ln => {
+        const rem = Math.max(0, Number(ln.Total_Amount) - Number(ln.Amount_Paid));
+        const isSettled = ln.Status === "Settled" || rem === 0;
+        const pct = Number(ln.Total_Amount) > 0 ? Math.min(100, Math.round((Number(ln.Amount_Paid) / Number(ln.Total_Amount)) * 100)) : 0;
+
+        return `
+          <div class="item-box">
+            <div class="item-box-top">
+              <div>
+                <div class="item-title">${esc(ln.Loan_Name)} <span class="badge ${isSettled ? "b-green" : "b-yellow"}">${isSettled ? "Settled" : "Active"}</span></div>
+                <div class="item-meta">Installment: <strong>${fmt(ln.Installment_Amount)}</strong> | Progress: <strong>${ln.Paid_Installments}/${ln.Total_Installments}</strong> | Next Due: <strong>${esc(ln.Next_Due_Date)}</strong></div>
+                <div class="item-meta">Principal: ${fmt(ln.Total_Amount)} | Paid: ${fmt(ln.Amount_Paid)} | Remaining: <strong>${fmt(rem)}</strong></div>
+              </div>
+              <div class="actions-cell">
+                ${!isSettled ? `<button class="btn btn-xs btn-success" onclick="openPayInstallmentModal('${ln.Loan_ID}')">Mark Done</button>` : ""}
+                <button class="btn btn-xs btn-outline" onclick="openLoanModal('${ln.Loan_ID}')">Edit</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteLoan('${ln.Loan_ID}')">Delete</button>
+              </div>
+            </div>
+            <div class="pbar"><div class="pfill ${isSettled ? "done" : ""}" style="width:${pct}%"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const sortedPays = [...state.db.loanPayments].reverse();
+    document.getElementById("loanPaymentsTable").innerHTML = sortedPays.length ? `
+      <table>
+        <thead><tr><th>Date</th><th>Facility</th><th>Paid</th><th>Comment</th><th>Action</th></tr></thead>
+        <tbody>
+          ${sortedPays.map(p => {
+            const ln = state.db.loans.find(l => l.Loan_ID === p.Loan_ID);
+            return `
+              <tr>
+                <td>${esc(p.Payment_Date)}</td>
+                <td><strong>${esc(ln ? ln.Loan_Name : p.Loan_ID)}</strong></td>
+                <td><strong>${fmt(p.Amount_Paid)}</strong></td>
+                <td>${esc(p.Comment)}</td>
+                <td><button class="btn btn-xs btn-danger" onclick="deleteLoanPayment('${p.Payment_ID}')">Revert</button></td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No installment payments recorded yet.</div>`;
+  }
+
+export { openLoanModal, saveLoanForm, deleteLoan, openPayInstallmentModal, confirmInstallmentDone, deleteLoanPayment, renderLoansView };

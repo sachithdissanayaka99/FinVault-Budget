@@ -1,262 +1,245 @@
-import { state } from '../state.js';
-import { saveOccasions } from '../db/excel-store.js';
-import { validateSettlementAmount } from '../core/budget-guard.js';
-import { openModal, closeModal } from '../ui/modal.js';
-import { showToast } from '../ui/toast.js';
-import {
-  escapeHtml,
-  formatCurrency,
-  calcPercent,
-  generateId,
-  todayISO,
-  nowISO
-} from '../core/utils.js';
+import { esc, fmt, todayStr, uid } from "../core/utils.js";
+import { persistAndRender } from "../main.js";
+import { state } from "../state.js";
+import { closeModal, openModal } from "../ui/modal.js";
 
-let selectedOccasionId = null;
-
-export function initOccasionsView() {
-  const root = document.getElementById('appRoot');
-  const container =
-    root.querySelector('#occasionsContent') ||
-    root.querySelector('[data-occasions-root]') ||
-    root;
-
-  const currency = state.session.currency || 'LKR';
-  const occasions = state.domain.occasions || [];
-
-  if (occasions.length === 0) {
-    container.innerHTML = `
-      <div class="fv-card">
-        <h3>No Occasions Configured</h3>
-        <p class="fv-muted">Create an occasion budget in <strong>Setup & Settings</strong> first to track itemized payments here.</p>
-      </div>
-    `;
-    return;
-  }
-
-  if (!selectedOccasionId || !occasions.some((o) => o.id === selectedOccasionId)) {
-    selectedOccasionId = occasions[0].id;
-  }
-
-  const activeOcc = occasions.find((o) => o.id === selectedOccasionId);
-  const items = state.domain.occasionExpenses.filter((e) => e.occasionId === activeOcc.id);
-
-  const totalEstimated = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const totalPaid = items.reduce((s, e) => s + (Number(e.paidAmount) || 0), 0);
-  const targetBudget = Number(activeOcc.targetBudget) || 0;
-  const pct = calcPercent(totalPaid, targetBudget || totalEstimated);
-
-  container.innerHTML = `
-    <div class="fv-section-head">
-      <div>
-        <h2>Occasion Execution</h2>
-        <p class="fv-muted">Streamlined full & partial expense settlement per event.</p>
-      </div>
-      <div class="fv-btn-group">
-        <select id="fvOccSelector" class="fv-select">
-          ${occasions
-            .map(
-              (o) =>
-                `<option value="${escapeHtml(o.id)}" ${o.id === activeOcc.id ? 'selected' : ''}>${escapeHtml(o.title)} (${escapeHtml(o.eventDate || 'No date')})</option>`
-            )
-            .join('')}
-        </select>
-        <button type="button" class="fv-btn fv-btn--primary" id="fvAddOccItemBtn">+ Add Expense Item</button>
-      </div>
-    </div>
-
-    <div class="fv-card">
-      <div class="fv-card-head">
-        <div>
-          <h3>${escapeHtml(activeOcc.title)}</h3>
-          <small class="fv-muted">Target Budget: ${formatCurrency(targetBudget, currency)} &bull; Paid: ${formatCurrency(totalPaid, currency)} &bull; Remaining: ${formatCurrency(Math.max(0, targetBudget - totalPaid), currency)}</small>
+function openOccasionModal(occId = null) {
+    const occ = occId ? state.db.occasions.find(o => o.Occasion_ID === occId) : null;
+    openModal(occ ? "Edit Occasion" : "Setup Occasion Budget", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Occasion / Trip Name</label>
+          <input type="text" id="fOccName" value="${esc(occ ? occ.Occasion_Name : "")}" placeholder="Kandy Trip, Home Upgrade" />
         </div>
-        <strong>${pct}% Paid</strong>
+        <div class="field">
+          <label>Target Date</label>
+          <input type="date" id="fOccDate" value="${esc(occ ? occ.Event_Date : todayStr())}" />
+        </div>
+        <div class="field">
+          <label>Total Budget</label>
+          <input type="number" id="fOccBudget" value="${occ ? occ.Total_Budget : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="fOccStatus">
+            ${["Active", "Completed", "On Hold"].map(s =>
+              `<option value="${s}" ${occ && occ.Status === s ? "selected" : ""}>${s}</option>`
+            ).join("")}
+          </select>
+        </div>
       </div>
-      <div class="fv-progress"><div class="fv-progress__bar" style="width:${pct}%"></div></div>
-    </div>
-
-    <div class="fv-card">
-      <div class="fv-table-wrap">
-        <table class="fv-table">
-          <thead>
-            <tr><th>Item / Vendor</th><th>Total Cost</th><th>Paid</th><th>Remaining</th><th>Status</th><th>Actions</th></tr>
-          </thead>
-          <tbody>
-            ${
-              items.length === 0
-                ? '<tr><td colspan="6" class="fv-muted">No expense items logged for this occasion yet.</td></tr>'
-                : items
-                    .map((item) => {
-                      const cost = Number(item.amount) || 0;
-                      const paid = Number(item.paidAmount) || 0;
-                      const rem = Math.max(0, cost - paid);
-                      const settled = rem <= 0.005;
-
-                      return `
-                        <tr>
-                          <td><strong>${escapeHtml(item.description)}</strong><div class="fv-muted">${escapeHtml(item.date || '')}</div></td>
-                          <td>${formatCurrency(cost, currency)}</td>
-                          <td>${formatCurrency(paid, currency)}</td>
-                          <td>${formatCurrency(rem, currency)}</td>
-                          <td><span class="fv-badge ${settled ? 'fv-badge--ok' : paid > 0 ? 'fv-badge--warn' : ''}">${settled ? 'Paid' : paid > 0 ? 'Partial' : 'Pending'}</span></td>
-                          <td class="fv-actions-cell">
-                            ${
-                              !settled
-                                ? `<button type="button" class="fv-btn fv-btn--sm fv-btn--primary" data-occ-full="${escapeHtml(item.id)}">Full Pay</button>
-                                   <button type="button" class="fv-btn fv-btn--sm" data-occ-part="${escapeHtml(item.id)}">Partial</button>`
-                                : ''
-                            }
-                            <button type="button" class="fv-btn fv-btn--sm fv-btn--danger" data-occ-del="${escapeHtml(item.id)}">&times;</button>
-                          </td>
-                        </tr>`;
-                    })
-                    .join('')
-            }
-          </tbody>
-        </table>
+      <div class="field" style="margin-top:0.7rem;">
+        <label>Notes</label>
+        <input type="text" id="fOccNotes" value="${esc(occ ? occ.Notes : "")}" placeholder="Scope or itinerary notes" />
       </div>
-    </div>
-  `;
+      <button class="btn" style="width:100%; margin-top:0.85rem;" onclick="saveOccasionForm('${occId || ""}')">
+        ${occ ? "Update Occasion" : "Create Occasion"}
+      </button>
+    `);
+  }
 
-  container.querySelector('#fvOccSelector').addEventListener('change', (e) => {
-    selectedOccasionId = e.target.value;
-    initOccasionsView();
-  });
+function saveOccasionForm(occId) {
+    const name = document.getElementById("fOccName").value.trim();
+    const budget = Number(document.getElementById("fOccBudget").value);
+    if (!name || budget <= 0) return alert("Occasion name and total budget are required.");
 
-  // Add Occasion Expense Item
-  container.querySelector('#fvAddOccItemBtn').addEventListener('click', () => {
-    openModal({
-      title: `Add Expense — ${activeOcc.title}`,
-      bodyHtml: `
-        <form id="fvOccItemForm" class="fv-form">
-          <label class="fv-field">
-            <span>Description / Vendor</span>
-            <input type="text" id="oiDesc" required placeholder="e.g. Hotel Deposit / Catering" />
-          </label>
-          <div class="fv-grid-2">
-            <label class="fv-field">
-              <span>Total Cost (${escapeHtml(currency)})</span>
-              <input type="number" step="0.01" min="0.01" id="oiCost" required />
-            </label>
-            <label class="fv-field">
-              <span>Initial Paid Now (${escapeHtml(currency)})</span>
-              <input type="number" step="0.01" min="0" id="oiPaid" value="0" />
-            </label>
+    const rec = {
+      Occasion_ID: occId || uid("OCC"),
+      Occasion_Name: name,
+      Event_Date: document.getElementById("fOccDate").value || todayStr(),
+      Total_Budget: budget,
+      Status: document.getElementById("fOccStatus").value,
+      Notes: document.getElementById("fOccNotes").value.trim()
+    };
+
+    if (occId) {
+      const idx = state.db.occasions.findIndex(o => o.Occasion_ID === occId);
+      if (idx > -1) state.db.occasions[idx] = rec;
+    } else {
+      state.db.occasions.push(rec);
+    }
+    closeModal();
+    persistAndRender(`${occId ? "Update" : "Create"} occasion: ${name}`, "occasions");
+  }
+
+function deleteOccasion(occId) {
+    if (!confirm("Delete this occasion and its expense items?")) return;
+    state.db.occasions = state.db.occasions.filter(o => o.Occasion_ID !== occId);
+    state.db.occasionExpenses = state.db.occasionExpenses.filter(e => e.Occasion_ID !== occId);
+    persistAndRender(`Delete occasion ${occId}`, "occasions");
+  }
+
+function openOccExpenseModal(occId, expId = null) {
+    const exp = expId ? state.db.occasionExpenses.find(e => e.Expense_ID === expId) : null;
+    openModal(exp ? "Edit Expense Item" : "Add Planned Expense", `
+      <div class="form-grid">
+        <div class="field">
+          <label>Expense Item</label>
+          <input type="text" id="fExpName" value="${esc(exp ? exp.Item_Name : "")}" placeholder="Accommodation, Transport" />
+        </div>
+        <div class="field">
+          <label>Planned Amount</label>
+          <input type="number" id="fExpPlan" value="${exp ? exp.Planned_Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Paid Amount</label>
+          <input type="number" id="fExpPaid" value="${exp ? exp.Paid_Amount : 0}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Notes</label>
+          <input type="text" id="fExpNotes" value="${esc(exp ? exp.Notes : "")}" placeholder="Vendor or remark" />
+        </div>
+      </div>
+      <button class="btn btn-accent" style="width:100%; margin-top:0.85rem;" onclick="saveOccExpenseForm('${occId}', '${expId || ""}')">
+        ${exp ? "Update Expense" : "Save Expense"}
+      </button>
+    `);
+  }
+
+function saveOccExpenseForm(occId, expId) {
+    const name = document.getElementById("fExpName").value.trim();
+    const plan = Number(document.getElementById("fExpPlan").value);
+    const paid = Number(document.getElementById("fExpPaid").value || 0);
+    if (!name || plan <= 0) return alert("Enter item name and planned amount.");
+
+    const status = paid >= plan ? "Completed" : (paid > 0 ? "Partial" : "Planned");
+    const rec = {
+      Expense_ID: expId || uid("EXP"),
+      Occasion_ID: occId,
+      Item_Name: name,
+      Planned_Amount: plan,
+      Paid_Amount: paid,
+      Status: status,
+      Notes: document.getElementById("fExpNotes").value.trim()
+    };
+
+    if (expId) {
+      const idx = state.db.occasionExpenses.findIndex(e => e.Expense_ID === expId);
+      if (idx > -1) state.db.occasionExpenses[idx] = rec;
+    } else {
+      state.db.occasionExpenses.push(rec);
+    }
+    closeModal();
+    persistAndRender(`${expId ? "Update" : "Add"} expense: ${name}`, "occasions");
+  }
+
+function openExecuteExpenseModal(expId, mode) {
+    const exp = state.db.occasionExpenses.find(e => e.Expense_ID === expId);
+    if (!exp) return;
+    const rem = Math.max(0, Number(exp.Planned_Amount) - Number(exp.Paid_Amount));
+
+    if (mode === "full") {
+      exp.Paid_Amount = Math.max(Number(exp.Planned_Amount), Number(exp.Paid_Amount));
+      exp.Status = "Completed";
+      persistAndRender(`Complete expense: ${exp.Item_Name}`, "occasions");
+      return;
+    }
+
+    openModal(`Partial Payment — ${exp.Item_Name}`, `
+      <p style="font-size:0.8rem; color:var(--slate-500); margin-top:0;">
+        Planned: <strong>${fmt(exp.Planned_Amount)}</strong> | Paid: <strong>${fmt(exp.Paid_Amount)}</strong> | Remaining: <strong>${fmt(rem)}</strong>
+      </p>
+      <div class="field">
+        <label>Payment Amount</label>
+        <input type="number" id="fPartAmt" value="${rem}" />
+      </div>
+      <div class="field">
+        <label>Notes</label>
+        <input type="text" id="fPartNote" value="${esc(exp.Notes || "")}" />
+      </div>
+      <button class="btn btn-accent" style="width:100%; margin-top:0.5rem;" onclick="applyPartialExpense('${expId}')">Record Payment</button>
+    `);
+  }
+
+function applyPartialExpense(expId) {
+    const exp = state.db.occasionExpenses.find(e => e.Expense_ID === expId);
+    const addAmt = Number(document.getElementById("fPartAmt").value);
+    if (!exp || addAmt <= 0) return alert("Enter a valid payment amount.");
+
+    exp.Paid_Amount = Number(exp.Paid_Amount) + addAmt;
+    exp.Status = exp.Paid_Amount >= Number(exp.Planned_Amount) ? "Completed" : "Partial";
+    exp.Notes = document.getElementById("fPartNote").value.trim();
+    closeModal();
+    persistAndRender(`Partial payment on ${exp.Item_Name}`, "occasions");
+  }
+
+function deleteOccExpense(expId) {
+    if (!confirm("Delete this expense item?")) return;
+    state.db.occasionExpenses = state.db.occasionExpenses.filter(e => e.Expense_ID !== expId);
+    persistAndRender(`Delete expense ${expId}`, "occasions");
+  }
+
+function renderOccasionsView() {
+    const totOccBudget = state.db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0);
+    const totOccPaid = state.db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+    const totOccRem = totOccBudget - totOccPaid;
+
+    document.getElementById("occKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Occasions</div><div class="val">${state.db.occasions.length}</div></div>
+      <div class="kpi"><div class="lbl">Total Budget</div><div class="val">${fmt(totOccBudget)}</div></div>
+      <div class="kpi"><div class="lbl">Executed</div><div class="val">${fmt(totOccPaid)}</div></div>
+      <div class="kpi ${totOccRem < 0 ? "danger" : ""}"><div class="lbl">Remaining</div><div class="val">${fmt(totOccRem)}</div></div>
+    `;
+
+    const container = document.getElementById("occasionsContainer");
+    if (!state.db.occasions.length) {
+      container.innerHTML = `<div class="empty-state">No occasions planned. Select <strong>New Occasion</strong> to begin.</div>`;
+      return;
+    }
+
+    container.innerHTML = state.db.occasions.map(occ => {
+      const items = state.db.occasionExpenses.filter(e => e.Occasion_ID === occ.Occasion_ID);
+      const plannedSum = items.reduce((s, e) => s + Number(e.Planned_Amount || 0), 0);
+      const paidSum = items.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
+      const pct = Number(occ.Total_Budget) > 0 ? Math.min(100, Math.round((paidSum / Number(occ.Total_Budget)) * 100)) : 0;
+
+      return `
+        <div class="item-box">
+          <div class="item-box-top">
+            <div>
+              <div class="item-title">${esc(occ.Occasion_Name)} <span class="badge b-teal">${esc(occ.Status)}</span></div>
+              <div class="item-meta">Date: ${esc(occ.Event_Date)} | Budget: <strong>${fmt(occ.Total_Budget)}</strong> | Planned: ${fmt(plannedSum)} | Paid: <strong>${fmt(paidSum)}</strong> (${pct}%)</div>
+              ${occ.Notes ? `<div class="item-meta">${esc(occ.Notes)}</div>` : ""}
+            </div>
+            <div class="actions-cell">
+              <button class="btn btn-xs btn-accent" onclick="openOccExpenseModal('${occ.Occasion_ID}')">Add Expense</button>
+              <button class="btn btn-xs btn-outline" onclick="openOccasionModal('${occ.Occasion_ID}')">Edit</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteOccasion('${occ.Occasion_ID}')">Delete</button>
+            </div>
           </div>
-          <label class="fv-field">
-            <span>Date</span>
-            <input type="date" id="oiDate" value="${todayISO()}" />
-          </label>
-          <button type="submit" class="fv-btn fv-btn--primary fv-btn--full">Add Item</button>
-        </form>
-      `,
-      onMount(modalEl) {
-        modalEl.querySelector('#fvOccItemForm').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const amount = Number(modalEl.querySelector('#oiCost').value);
-          const paidAmount = Math.min(amount, Number(modalEl.querySelector('#oiPaid').value) || 0);
+          <div class="pbar"><div class="pfill ${paidSum > Number(occ.Total_Budget) ? "over" : pct >= 100 ? "done" : ""}" style="width:${pct}%"></div></div>
 
-          state.domain.occasionExpenses.push({
-            id: generateId('oce'),
-            occasionId: activeOcc.id,
-            description: modalEl.querySelector('#oiDesc').value.trim(),
-            amount,
-            paidAmount,
-            status: paidAmount >= amount ? 'paid' : paidAmount > 0 ? 'partial' : 'pending',
-            date: modalEl.querySelector('#oiDate').value,
-            updatedAt: nowISO()
-          });
+          ${items.length ? `
+            <div class="table-wrap" style="margin-top:0.75rem;">
+              <table>
+                <thead><tr><th>Item</th><th>Planned</th><th>Paid</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${items.map(e => {
+                    const bCls = e.Status === "Completed" ? "b-green" : e.Status === "Partial" ? "b-yellow" : "b-teal";
+                    return `
+                      <tr>
+                        <td><strong>${esc(e.Item_Name)}</strong><br><small style="color:var(--slate-500)">${esc(e.Notes)}</small></td>
+                        <td>${fmt(e.Planned_Amount)}</td>
+                        <td><strong>${fmt(e.Paid_Amount)}</strong></td>
+                        <td><span class="badge ${bCls}">${esc(e.Status)}</span></td>
+                        <td class="actions-cell">
+                          ${e.Status !== "Completed" ? `
+                            <button class="btn btn-xs btn-warn" onclick="openExecuteExpenseModal('${e.Expense_ID}', 'partial')">Partial</button>
+                            <button class="btn btn-xs btn-success" onclick="openExecuteExpenseModal('${e.Expense_ID}', 'full')">Full</button>
+                          ` : ""}
+                          <button class="btn btn-xs btn-outline" onclick="openOccExpenseModal('${occ.Occasion_ID}', '${e.Expense_ID}')">Edit</button>
+                          <button class="btn btn-xs btn-danger" onclick="deleteOccExpense('${e.Expense_ID}')">Delete</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : `<div style="font-size:0.77rem; color:var(--slate-500); margin-top:0.6rem;">No expense items added yet.</div>`}
+        </div>
+      `;
+    }).join("");
+  }
 
-          try {
-            await saveOccasions(`feat(occasions): add expense to ${activeOcc.title}`);
-            closeModal();
-            initOccasionsView();
-            showToast('Occasion expense added.', 'success');
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        });
-      }
-    });
-  });
-
-  // Full Pay
-  container.querySelectorAll('[data-occ-full]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const item = items.find((i) => i.id === btn.dataset.occFull);
-      if (!item) return;
-      item.paidAmount = Number(item.amount) || 0;
-      item.status = 'paid';
-      item.updatedAt = nowISO();
-      try {
-        await saveOccasions(`feat(occasions): full pay ${item.description}`);
-        initOccasionsView();
-        showToast(`Paid ${item.description} in full.`, 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-  });
-
-  // Partial Pay
-  container.querySelectorAll('[data-occ-part]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const item = items.find((i) => i.id === btn.dataset.occPart);
-      if (!item) return;
-      const rem = Math.max(0, (Number(item.amount) || 0) - (Number(item.paidAmount) || 0));
-
-      openModal({
-        title: `Partial Payment — ${item.description}`,
-        bodyHtml: `
-          <form id="fvOccPartForm" class="fv-form">
-            <p class="fv-muted">Remaining balance: <strong>${formatCurrency(rem, currency)}</strong></p>
-            <label class="fv-field">
-              <span>Payment Amount (${escapeHtml(currency)})</span>
-              <input type="number" step="0.01" min="0.01" max="${rem}" id="opAmt" required value="${rem}" />
-            </label>
-            <button type="submit" class="fv-btn fv-btn--primary fv-btn--full">Confirm Payment</button>
-          </form>
-        `,
-        onMount(modalEl) {
-          modalEl.querySelector('#fvOccPartForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const pay = Number(modalEl.querySelector('#opAmt').value);
-            const check = validateSettlementAmount({ remainingDue: rem, payAmount: pay, currency });
-            if (!check.valid) {
-              showToast(check.message, 'error');
-              return;
-            }
-            item.paidAmount = (Number(item.paidAmount) || 0) + pay;
-            item.status = item.paidAmount >= item.amount ? 'paid' : 'partial';
-            item.updatedAt = nowISO();
-            try {
-              await saveOccasions(`feat(occasions): partial payment on ${item.description}`);
-              closeModal();
-              initOccasionsView();
-              showToast('Occasion payment recorded.', 'success');
-            } catch (err) {
-              showToast(err.message, 'error');
-            }
-          });
-        }
-      });
-    });
-  });
-
-  // Delete Item
-  container.querySelectorAll('[data-occ-del]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const idx = state.domain.occasionExpenses.findIndex((e) => e.id === btn.dataset.occDel);
-      if (idx === -1 || !confirm('Remove this occasion item?')) return;
-      state.domain.occasionExpenses.splice(idx, 1);
-      try {
-        await saveOccasions('chore(occasions): remove expense item');
-        initOccasionsView();
-        showToast('Item removed.', 'info');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-  });
-}
+export { openOccasionModal, saveOccasionForm, deleteOccasion, openOccExpenseModal, saveOccExpenseForm, openExecuteExpenseModal, applyPartialExpense, deleteOccExpense, renderOccasionsView };
