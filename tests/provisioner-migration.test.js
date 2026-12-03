@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as XLSX from "xlsx";
 import { unwrapWorkspaceKey, createWorkspaceKeyring } from "../js/core/crypto.js";
-import { serializeDatabase } from "../js/db/excel-adapter.js";
+import { parseDatabase, serializeDatabase } from "../js/db/excel-adapter.js";
 import { DATABASE_SCHEMAS, KEYRING_PATH } from "../js/db/schema-registry.js";
 import { initializeWorkspace } from "../js/db/provisioner.js";
 import { state } from "../js/state.js";
@@ -20,6 +20,7 @@ function emptyDatabase() {
     occasionPayments: [],
     loans: [],
     loanPayments: [],
+    loanNotifications: [],
     customModules: [],
     chatMessages: []
   };
@@ -32,7 +33,7 @@ function response(body, status = 200) {
   });
 }
 
-test("existing workbooks are unlocked and their key is re-wrapped once for PAT sign-in", async () => {
+test("existing workbooks are unlocked, preserved, and missing databases are recreated", async () => {
   const previousFetch = globalThis.fetch;
   const previousState = {
     githubToken: state.githubToken,
@@ -42,6 +43,9 @@ test("existing workbooks are unlocked and their key is re-wrapped once for PAT s
     db: state.db
   };
   const files = new Map();
+  const databaseReadCounts = new Map();
+  let concurrentDatabaseReads = 0;
+  let maxConcurrentDatabaseReads = 0;
   let sha = 0;
   const { dataKey, keyring: oldKeyring } = await createWorkspaceKeyring("previous workspace password");
   oldKeyring.initialized = true;
@@ -73,6 +77,13 @@ test("existing workbooks are unlocked and their key is re-wrapped once for PAT s
     const path = url.slice(prefix.length);
 
     if ((options.method || "GET") === "GET") {
+      if (path !== KEYRING_PATH) {
+        databaseReadCounts.set(path, (databaseReadCounts.get(path) || 0) + 1);
+        concurrentDatabaseReads += 1;
+        maxConcurrentDatabaseReads = Math.max(maxConcurrentDatabaseReads, concurrentDatabaseReads);
+        await new Promise(resolve => setTimeout(resolve, 1));
+        concurrentDatabaseReads -= 1;
+      }
       const file = files.get(path);
       return file
         ? response({ content: file.content, encoding: "base64", sha: file.sha })
@@ -100,6 +111,9 @@ test("existing workbooks are unlocked and their key is re-wrapped once for PAT s
       initializeWorkspace("github_pat_new", "not-the-old-password"),
       error => error.code === "INVALID_EXISTING_WORKSPACE_PASSWORD"
     );
+    const missingPath = "data/users.xlsx";
+    files.delete(missingPath);
+    originalWorkbooks.delete(missingPath);
     await initializeWorkspace("github_pat_new", "previous workspace password");
 
     const updatedKeyring = JSON.parse(Buffer.from(files.get(KEYRING_PATH).content, "base64").toString("utf8"));
@@ -109,6 +123,12 @@ test("existing workbooks are unlocked and their key is re-wrapped once for PAT s
       error => error.name === "OperationError"
     );
     assert.equal(state.db.salaries[0].Source_Name, "Private salary");
+    assert.ok(maxConcurrentDatabaseReads > 1, "database workbooks should load concurrently");
+    for (const schema of Object.values(DATABASE_SCHEMAS)) {
+      assert.equal(databaseReadCounts.get(schema.path), 1, `${schema.path} should be requested once`);
+    }
+    assert.ok(files.has(missingPath), "missing users workbook should be recreated");
+    assert.deepEqual(await parseDatabase(files.get(missingPath).content, "users", state.dataKey), { users: [] });
     for (const [path, original] of originalWorkbooks) {
       assert.deepEqual(files.get(path), original);
     }

@@ -72,8 +72,14 @@ async function enterWorkspace() {
   document.getElementById("drawerUserLabel").textContent = "FinVault Account";
   document.getElementById("chatFab").classList.remove("hidden");
   updateChatBadge();
-  const { renderAllUserViews } = await import("../main.js");
+  const { refreshLoanNotifications, renderAllUserViews, startLoanNotificationMonitor } = await import("../main.js");
+  try {
+    await refreshLoanNotifications();
+  } catch (error) {
+    showToast(`Workspace opened, but reminders could not be saved: ${error.message}`);
+  }
   renderAllUserViews();
+  startLoanNotificationMonitor();
 }
 
 async function handleLogin(event) {
@@ -85,10 +91,11 @@ async function handleLogin(event) {
   if (!accessToken) return;
 
   button.disabled = true;
-  button.textContent = "Signing in...";
+  button.textContent = "Checking access...";
   try {
     state.githubToken = accessToken;
     await validateGitHubAccess();
+    button.textContent = "Loading workspace...";
     await initializeWorkspace(accessToken);
     document.getElementById("loginPass").value = "";
     await enterWorkspace();
@@ -194,6 +201,8 @@ async function updateAccessToken() {
 }
 
 async function logout() {
+  const { stopLoanNotificationMonitor } = await import("../main.js");
+  stopLoanNotificationMonitor();
   clearWorkspaceSession();
   state.currentSession = null;
   state.db = {
@@ -206,6 +215,7 @@ async function logout() {
     occasionPayments: [],
     loans: [],
     loanPayments: [],
+    loanNotifications: [],
     customModules: [],
     chatMessages: []
   };

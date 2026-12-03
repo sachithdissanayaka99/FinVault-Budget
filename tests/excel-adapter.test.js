@@ -29,6 +29,7 @@ function emptyDatabase() {
     occasionPayments: [],
     loans: [],
     loanPayments: [],
+    loanNotifications: [],
     customModules: [],
     chatMessages: []
   };
@@ -51,6 +52,7 @@ test("encrypted database workbooks round-trip without exposing record text", asy
     occasionPayments: [{ Payment_ID: "occ-payment-1", Expense_ID: "expense-1", Occasion_ID: "occasion-1", Month: "2026-02", Amount_Paid: 50, Payment_Date: "2026-02-01T10:00", Notes: "" }],
     loans: [{ Loan_ID: "loan-1", Loan_Name: "Car", Total_Amount: 10000, Installment_Amount: 500, Total_Installments: 20, Paid_Installments: 1, Amount_Paid: 500, Next_Due_Date: "2026-03-01", Status: "active", Notes: "" }],
     loanPayments: [{ Payment_ID: "payment-1", Loan_ID: "loan-1", Month: "2026-02", Amount_Paid: 500, Payment_Date: "2026-02-01", Comment: "" }],
+    loanNotifications: [{ Notification_ID: "notification-1", Loan_ID: "loan-1", Due_Date: "2026-02-01T09:00", Created_At: "2026-02-01T09:01", Read_At: "", Cleared_At: "", Clear_Reason: "" }],
     customModules: [{ Module_ID: "module-1", Module_Name: "Assets", Columns: ["Item"], Rows: [] }],
     chatMessages: [{ Message_ID: "message-1", Sender_Username: "person", Sender_Name: "Private Person", Message_Text: "PRIVATE_SENTINEL", Timestamp: "2026-01-01", Edited: "" }]
   };
@@ -60,7 +62,7 @@ test("encrypted database workbooks round-trip without exposing record text", asy
     users: { users: database.users },
     salary: { salaries: database.salaries, allocations: database.allocations, monthlyHistory: database.monthlyHistory },
     occasions: { occasions: database.occasions, occasionExpenses: database.occasionExpenses, occasionPayments: database.occasionPayments },
-    loans: { loans: database.loans, loanPayments: database.loanPayments },
+    loans: { loans: database.loans, loanPayments: database.loanPayments, loanNotifications: database.loanNotifications },
     chat: { chatMessages: database.chatMessages },
     customModules: { customModules: [{ Module_ID: "module-1", Module_Name: "Assets", Columns: ["Item"], Rows: [] }] }
   })) {
@@ -120,6 +122,34 @@ test("legacy single-cell encrypted workbooks remain readable", async () => {
 
   const legacyFile = XLSX.write(envelope, { bookType: "xlsx", type: "base64" });
   assert.deepEqual(await parseDatabase(legacyFile, "users", dataKey), { users: database.users });
+});
+
+test("legacy loan workbooks without a notifications sheet remain readable", async () => {
+  const { dataKey } = await createWorkspaceKeyring("test-password-for-encryption");
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([{
+    Loan_ID: "loan-legacy",
+    Loan_Name: "Legacy loan",
+    Total_Amount: 1000
+  }]), "Loans");
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([]), "Loan_Payments");
+  const encrypted = await encryptText(XLSX.write(workbook, { bookType: "xlsx", type: "base64" }), dataKey);
+  const envelope = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(envelope, XLSX.utils.json_to_sheet([{
+    Format: "FinVault encrypted workbook",
+    Version: 1,
+    IV: encrypted.iv,
+    Ciphertext: encrypted.ciphertext
+  }]), "Encrypted_Data");
+
+  assert.deepEqual(
+    await parseDatabase(XLSX.write(envelope, { bookType: "xlsx", type: "base64" }), "loans", dataKey),
+    {
+      loans: [{ Loan_ID: "loan-legacy", Loan_Name: "Legacy loan", Total_Amount: 1000 }],
+      loanPayments: [],
+      loanNotifications: []
+    }
+  );
 });
 
 test("the existing workspace key can be re-wrapped with the access token", async () => {

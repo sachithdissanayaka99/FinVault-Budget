@@ -1,4 +1,5 @@
 import { exportPdf } from "./core/pdf-export.js";
+import { reconcileLoanNotifications } from "./core/loan-notifications.js";
 import { commitDatabase } from "./db/github-client.js";
 import {
   cancelWorkspaceMigration,
@@ -12,19 +13,70 @@ import { cancelEditChat, closeChatDrawer, deleteChatMessage, handleChatSubmit, o
 import { confirmInstallmentDone, deleteLoan, deleteLoanPayment, openLoanModal, openPayInstallmentModal, renderLoansView, saveLoanForm } from "./modules/loans.js";
 import { applyPartialExpense, deleteOccExpense, deleteOccasion, openExecuteExpenseModal, openOccExpenseModal, openOccasionModal, renderOccasionsView, saveOccExpenseForm, saveOccasionForm } from "./modules/occasions.js";
 import { renderOverviewView } from "./modules/overview.js";
+import { clearAllLoanNotifications, clearLoanNotification, openNotifications, renderNotificationBadge } from "./modules/notifications.js";
 import { changeActiveMonth, deleteAlloc, deleteHistory, deleteSalary, openAllocModal, openCloseMonthModal, openSalaryModal, renderExpensesView, renderSalaryView, saveAllocForm, saveMonthHistory, saveSalaryForm } from "./modules/salary.js";
-import { currentYM } from "./state.js";
+import { currentYM, state } from "./state.js";
 import { closeDrawer, openDrawer } from "./ui/drawer.js";
 import { closeModal } from "./ui/modal.js";
 import { goTab } from "./ui/navigation.js";
 import { showToast } from "./ui/toast.js";
 
+let notificationTimer = null;
+let loanNotificationsDirty = false;
+let lastNotificationMonitorError = "";
+
+function reconcileNotificationsInMemory() {
+    const result = reconcileLoanNotifications(state.db.loans, state.db.loanNotifications);
+    if (result.changed) {
+      state.db.loanNotifications = result.notifications;
+      loanNotificationsDirty = true;
+    }
+    renderNotificationBadge();
+    return result.changed;
+  }
+
+async function refreshLoanNotifications() {
+    reconcileNotificationsInMemory();
+    if (loanNotificationsDirty) {
+      await commitDatabase("loans");
+      loanNotificationsDirty = false;
+    }
+  }
+
+function startLoanNotificationMonitor() {
+    if (notificationTimer) clearInterval(notificationTimer);
+    notificationTimer = setInterval(() => {
+      if (!state.currentSession) return;
+      refreshLoanNotifications().then(() => {
+        lastNotificationMonitorError = "";
+      }).catch(error => {
+        if (error.message !== lastNotificationMonitorError) {
+          showToast(`Loan reminder update failed: ${error.message}`);
+          lastNotificationMonitorError = error.message;
+        }
+      });
+    }, 60_000);
+  }
+
+function stopLoanNotificationMonitor() {
+    if (notificationTimer) clearInterval(notificationTimer);
+    notificationTimer = null;
+    lastNotificationMonitorError = "";
+  }
+
 async function persistAndRender(commitMsg, domain) {
     try {
       if (!domain) throw new Error("The changed database domain was not specified.");
+      reconcileNotificationsInMemory();
       renderAllUserViews();
       updateChatBadge();
       await commitDatabase(domain);
+      if (domain === "loans") {
+        loanNotificationsDirty = false;
+      } else if (loanNotificationsDirty) {
+        await commitDatabase("loans");
+        loanNotificationsDirty = false;
+      }
       showToast("Saved");
     } catch (e) {
       showToast(`Error: ${e.message}`);
@@ -37,6 +89,7 @@ function renderAllUserViews() {
     renderOccasionsView();
     renderLoansView();
     renderOverviewView();
+    renderNotificationBadge();
   }
 
 // Existing markup and generated forms retain their inline event handlers.
@@ -72,6 +125,9 @@ Object.assign(window, {
   openOccExpenseModal,
   openOccasionModal,
   openPayInstallmentModal,
+  openNotifications,
+  clearLoanNotification,
+  clearAllLoanNotifications,
   openAccessTokenModal,
   openSalaryModal,
   refreshChatMessages,
@@ -87,4 +143,10 @@ Object.assign(window, {
 });
 document.getElementById("activeMonth").value = currentYM;
 
-export { persistAndRender, renderAllUserViews };
+export {
+  persistAndRender,
+  renderAllUserViews,
+  refreshLoanNotifications,
+  startLoanNotificationMonitor,
+  stopLoanNotificationMonitor
+};

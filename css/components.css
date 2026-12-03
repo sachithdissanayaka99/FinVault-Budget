@@ -184,6 +184,22 @@
 .item-title { font-weight: 700; font-size: 0.92rem; color: var(--obsidian); }
 .item-meta { font-size: 0.77rem; color: var(--slate-500); margin-top: 3px; }
 
+.notification-list { display: grid; gap: 0.55rem; }
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  border: 1px solid var(--slate-200);
+  border-radius: 11px;
+  background: var(--white);
+}
+.notification-item.unread { background: var(--teal-50); }
+.notification-copy { min-width: 0; }
+.notification-copy strong { color: var(--obsidian); font-size: 0.85rem; }
+.notification-copy p { margin: 0.25rem 0 0; color: var(--slate-600); font-size: 0.78rem; }
+
 /* ==================== SLIDE-UP MODAL ==================== */
 .modal-backdrop {
   position: fixed;

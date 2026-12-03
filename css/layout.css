@@ -25,6 +25,24 @@
   cursor: pointer;
 }
 .hamburger-btn:active { background: rgba(255, 255, 255, 0.16); }
+.topbar-actions { display: flex; align-items: center; gap: 0.4rem; }
+.notification-btn { position: relative; color: var(--white); }
+.notification-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 2px solid #1565c0;
+  border-radius: 999px;
+  background: #d32f2f;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
 
 /* ==================== LAYOUT & NAVIGATION ==================== */
 .app-body { padding-bottom: 88px; }

@@ -106,7 +106,7 @@ function childrenOf(node) {
 function buttonElement(node, key) {
   const props = reactProps(node);
   const classes = node.className;
-  const isIconButton = /(^|\s)(close-x|chat-hdr-btn|chat-send-btn|chat-fab)(\s|$)/.test(classes);
+  const isIconButton = /(^|\s)(close-x|chat-hdr-btn|chat-send-btn|chat-fab|notification-btn)(\s|$)/.test(classes);
   const variant = classes.includes("btn-outline") ? "outlined"
     : classes.includes("drawer-item") || classes.includes("nav-item") || classes.includes("chat-link-btn") ? "text"
       : "contained";
@@ -115,6 +115,7 @@ function buttonElement(node, key) {
       : classes.includes("btn-success") ? "success"
         : classes.includes("drawer-item") || classes.includes("nav-item") ? "inherit"
           : "primary";
+  const isChatFab = classes.includes("chat-fab");
 
   delete props.onSubmit;
   const Component = isIconButton ? IconButton : Button;
@@ -124,7 +125,17 @@ function buttonElement(node, key) {
     color: isIconButton ? "inherit" : color,
     size: classes.includes("btn-xs") || isIconButton ? "small" : "medium",
     ...(isIconButton ? {} : { variant }),
-    ...(classes.includes("drawer-item") ? { fullWidth: true, sx: { justifyContent: "flex-start", textAlign: "left" } } : {})
+    ...(classes.includes("drawer-item") ? { fullWidth: true, sx: { justifyContent: "flex-start", textAlign: "left" } } : {}),
+    ...(isChatFab ? {
+      sx: {
+        position: "fixed",
+        right: "16px",
+        bottom: classes.includes("admin-pos") ? "20px" : "calc(76px + env(safe-area-inset-bottom, 0px))",
+        zIndex: 48,
+        width: "48px",
+        height: "48px"
+      }
+    } : {})
   };
   return createElement(Component, componentProps, childrenOf(node));
 }

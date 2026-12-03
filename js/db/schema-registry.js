@@ -25,7 +25,8 @@ const DATABASE_SCHEMAS = {
     path: "data/loans.xlsx",
     sheets: [
       { store: "loans", name: "Loans", key: "Loan_ID", empty: { Loan_ID: "", Loan_Name: "", Total_Amount: 0, Installment_Amount: 0, Total_Installments: 0, Paid_Installments: 0, Amount_Paid: 0, Next_Due_Date: "", Next_Due_Time: "", Payment_Interval: 1, Payment_Frequency: "monthly", Payment_Anchor_Day: 1, Status: "", Notes: "" } },
-      { store: "loanPayments", name: "Loan_Payments", key: "Payment_ID", empty: { Payment_ID: "", Loan_ID: "", Month: "", Amount_Paid: 0, Due_Date: "", Previous_Due_Date: "", Payment_Date: "", Comment: "" } }
+      { store: "loanPayments", name: "Loan_Payments", key: "Payment_ID", empty: { Payment_ID: "", Loan_ID: "", Month: "", Amount_Paid: 0, Due_Date: "", Previous_Due_Date: "", Payment_Date: "", Comment: "" } },
+      { store: "loanNotifications", name: "Loan_Notifications", key: "Notification_ID", empty: { Notification_ID: "", Loan_ID: "", Due_Date: "", Created_At: "", Read_At: "", Cleared_At: "", Clear_Reason: "" } }
     ]
   },
   chat: {

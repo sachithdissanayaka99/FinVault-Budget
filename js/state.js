@@ -16,6 +16,7 @@ const state = {
     occasionPayments: [],// { Payment_ID, Expense_ID, Occasion_ID, Month, Amount_Paid, Payment_Date, Notes }
     loans: [],           // { Loan_ID, Loan_Name, Total_Amount, Installment_Amount, Total_Installments, Paid_Installments, Amount_Paid, Next_Due_Date, Status, Notes }
     loanPayments: [],    // { Payment_ID, Loan_ID, Month, Amount_Paid, Payment_Date, Comment }
+    loanNotifications: [], // { Notification_ID, Loan_ID, Due_Date, Created_At, Read_At, Cleared_At, Clear_Reason }
     customModules: [],   // { Module_ID, Module_Name, Columns: [...], Rows: [...] }
     chatMessages: []     // { Message_ID, Sender_Username, Sender_Name, Message_Text, Timestamp, Edited }
   }

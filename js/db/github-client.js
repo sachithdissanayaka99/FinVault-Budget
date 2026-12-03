@@ -144,31 +144,67 @@ async function writeKeyring(keyring) {
   state.keyring = keyring;
 }
 
-async function fetchDatabase(domain) {
+async function loadDatabase(domain) {
   const schema = DATABASE_SCHEMAS[domain];
   if (!schema) throw new Error(`Unknown database: ${domain}`);
   const file = await getFile(schema.path);
-  if (!file) throw new Error(`Database file is missing: ${schema.path}`);
+  if (!file) {
+    return {
+      records: Object.fromEntries(schema.sheets.map(({ store }) => [store, []])),
+      missing: true
+    };
+  }
 
   const records = await parseDatabase(file.content, domain, state.dataKey);
   if (domain === "customModules") {
-    state.db.customModules = records;
-    for (const module of state.db.customModules) {
+    const moduleResults = await Promise.all(records.map(async module => {
       const moduleFile = await getFile(customModulePath(module.Module_ID));
       if (!moduleFile) {
-        throw new Error(`Custom-module database is missing for "${module.Module_Name}".`);
+        return { module: { ...module, Rows: [] }, missing: true };
       }
-      module.Rows = await parseCustomModule(moduleFile.content, module, state.dataKey);
-    }
-  } else {
-    Object.assign(state.db, records);
+      return {
+        module: { ...module, Rows: await parseCustomModule(moduleFile.content, module, state.dataKey) },
+        missing: false
+      };
+    }));
+    return {
+      records: { customModules: moduleResults.map(result => result.module) },
+      missing: false,
+      missingModules: moduleResults.filter(result => result.missing).map(result => result.module)
+    };
   }
+  return { records, missing: false, missingModules: [] };
+}
+
+async function fetchDatabase(domain) {
+  const result = await loadDatabase(domain);
+  if (result.missing) throw new Error(`Database file is missing: ${DATABASE_SCHEMAS[domain].path}`);
+  if (result.missingModules.length) {
+    throw new Error(`Custom-module database is missing for "${result.missingModules[0].Module_Name}".`);
+  }
+  Object.assign(state.db, result.records);
 }
 
 async function fetchAllDatabases() {
-  for (const domain of Object.keys(DATABASE_SCHEMAS)) {
-    await fetchDatabase(domain);
-  }
+  const results = await Promise.all(
+    Object.keys(DATABASE_SCHEMAS).map(domain => loadDatabase(domain))
+  );
+  Object.assign(state.db, ...results.map(result => result.records));
+
+  const missingDomains = Object.keys(DATABASE_SCHEMAS)
+    .filter((_, index) => results[index].missing);
+  const missingModules = results.flatMap(result => result.missingModules || []);
+  await Promise.all([
+    ...missingDomains.map(domain => commitDatabase(domain)),
+    ...missingModules.map(async module => {
+      const content = await serializeCustomModule(module, state.dataKey);
+      await putFile(
+        customModulePath(module.Module_ID),
+        content,
+        "Restore missing encrypted custom-module database"
+      );
+    })
+  ]);
 }
 
 async function commitDatabaseNow(domain) {

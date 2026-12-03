@@ -37,7 +37,9 @@ The app creates the encrypted data files on first setup:
 - `data/custom_modules.xlsx` and one `data/custom_<id>.xlsx` per existing custom module
 - `data/.vault.json` (encrypted workspace key metadata)
 
-The old plaintext `budget_database.xlsx` is not migrated or overwritten. If it or incomplete data files already exist, back them up and resolve them before setting up the encrypted workbooks.
+If an encrypted workbook is missing while the workspace key exists, sign-in recreates an empty workbook for that database and keeps the remaining workbooks intact. Records from a deleted workbook are not recoverable by recreating it; restore them from GitHub history or a backup. Do not delete `data/.vault.json`: if it is missing while encrypted workbooks remain, the app refuses to overwrite the existing data.
+
+The old plaintext `budget_database.xlsx` is not migrated or overwritten. If it exists, back it up and resolve it before setting up the encrypted workbooks.
 
 ## Planning behavior
 
@@ -47,6 +49,8 @@ The old plaintext `budget_database.xlsx` is not migrated or overwritten. If it o
 - Occasion payments are stored with their payment date and month so an early payment reduces the remaining event budget in its due month. Avoid entering the same cost as both an allocation and an occasion or loan commitment.
 
 ## Email reminders
+
+The app has an in-app loan reminder center. It checks schedules when the workspace opens and while it remains open, shows unread reminders on the bell, and clears a reminder after its payment is recorded. Read or clear reminders from the notification center. These are not email or operating-system notifications, and do not run while the app is closed.
 
 Automatic email reminders are not currently available. GitHub Pages only serves the app while a user visits it, so browser-side JavaScript cannot reliably send reminders when the app is closed or the device is offline. Reliable scheduled email needs a separate background service and an email provider; adding a browser-only email client would provide best-effort reminders, not dependable delivery.
 
