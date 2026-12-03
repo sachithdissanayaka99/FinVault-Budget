@@ -1,4 +1,5 @@
 import { rewrapWorkspaceKey, unwrapWorkspaceKey } from "../core/crypto.js";
+import { normalizeAccessToken } from "../core/access-token.js";
 import { clearRememberedSession, loadRememberedSession, saveRememberedSession, SESSION_DURATION_MS } from "../core/session.js";
 import { validateGitHubAccess, readKeyring, resetDatabaseTracking, writeKeyring } from "../db/github-client.js";
 import { initializeWorkspace } from "../db/provisioner.js";
@@ -156,9 +157,14 @@ async function handleLogin(event) {
   event.preventDefault();
   setAuthMsg("");
   clearLegacyTokens();
-  const accessToken = document.getElementById("loginPass").value.trim();
+  let accessToken;
+  try {
+    accessToken = normalizeAccessToken(document.getElementById("loginPass").value);
+  } catch (error) {
+    setAuthMsg(error.message);
+    return;
+  }
   const button = document.getElementById("loginSubmitBtn");
-  if (!accessToken) return;
 
   button.disabled = true;
   button.textContent = "Checking access...";
@@ -224,7 +230,7 @@ function openAccessTokenModal() {
     </p>
     <div class="field">
       <label for="replacementAccessToken">New access token</label>
-      <input type="password" id="replacementAccessToken" autocomplete="new-password" required />
+      <input type="password" id="replacementAccessToken" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" required />
     </div>
     <div id="accessTokenError" class="auth-msg err hidden"></div>
     <button class="btn btn-accent" id="accessTokenSubmit" style="width:100%;" onclick="updateAccessToken()">Update token</button>
@@ -239,9 +245,11 @@ function equalBytes(left, right) {
 async function updateAccessToken() {
   if (tokenUpdateInProgress) return;
   const input = document.getElementById("replacementAccessToken");
-  const replacementToken = input.value.trim();
-  if (!replacementToken) {
-    showAccessTokenError("Enter the replacement access token.");
+  let replacementToken;
+  try {
+    replacementToken = normalizeAccessToken(input.value);
+  } catch (error) {
+    showAccessTokenError(error.message);
     return;
   }
 

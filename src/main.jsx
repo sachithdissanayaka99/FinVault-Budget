@@ -82,6 +82,9 @@ function reactProps(node) {
       for: "htmlFor",
       tabindex: "tabIndex",
       autocomplete: "autoComplete",
+      autocapitalize: "autoCapitalize",
+      autocorrect: "autoCorrect",
+      spellcheck: "spellCheck",
       "stroke-width": "strokeWidth",
       "stroke-linecap": "strokeLinecap",
       "stroke-linejoin": "strokeLinejoin",
@@ -155,8 +158,8 @@ function textFieldElement(node, key, multiline = false) {
     "aria-describedby": props["aria-describedby"],
     onInput: props.onInput
   };
-  for (const name of ["min", "max", "step", "list"]) {
-    if (props[name] !== undefined) inputProps[name] = props[name];
+  for (const name of ["min", "max", "step", "list", "autoCapitalize", "autoCorrect", "spellCheck"]) {
+    if (props[name] !== undefined) inputProps[name] = name === "spellCheck" ? props[name] === "true" : props[name];
     delete props[name];
   }
   ["id", "name", "required", "disabled", "autoComplete", "aria-label", "aria-describedby", "onInput"].forEach(name => delete props[name]);

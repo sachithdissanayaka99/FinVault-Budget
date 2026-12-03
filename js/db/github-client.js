@@ -171,7 +171,7 @@ async function responseError(response, fallback) {
   }
 
   if (response.status === 401) {
-    return "The access token is invalid or expired.";
+    return "GitHub rejected the sign-in token as invalid or expired. Paste the complete current token again; this device may have an older password saved.";
   }
   if (response.status === 403) {
     return "GitHub denied access. Check that the token has repository contents permission.";
