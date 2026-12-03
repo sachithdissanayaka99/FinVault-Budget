@@ -8,6 +8,7 @@ import {
   writeKeyring
 } from "./github-client.js";
 import { DATABASE_SCHEMAS } from "./schema-registry.js";
+import { prepareDeploymentDatabases } from "./backups.js";
 
 async function assertEmptyWorkspace() {
   const [legacyFile, existingFiles] = await Promise.all([
@@ -95,6 +96,7 @@ async function initializeWorkspace(accessToken, existingWorkspacePassword) {
     await writeKeyring(keyring);
   }
 
+  await prepareDeploymentDatabases();
   await fetchAllDatabases();
 }
 

@@ -16,6 +16,7 @@ import {
   getFile,
   putFile,
   resetDatabaseTracking,
+  setWorkspaceGeneration,
   validateGitHubAccess
 } from "../js/db/github-client.js";
 import { uid } from "../js/core/utils.js";
@@ -295,6 +296,105 @@ test("salary saves stop after repeated GitHub SHA conflicts", async () => {
     assert.equal(scenario.requests.filter(request => request.method === "GET").length, 3);
   } finally {
     scenario.cleanup();
+  }
+});
+
+test("a salary workbook deleted after login is recreated with the current local records", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousState = { githubToken: state.githubToken, dataKey: state.dataKey, fileShas: state.fileShas, db: state.db };
+  const { dataKey } = await createWorkspaceKeyring("deleted-file-test");
+  const base = { salaries: [{ ID: "income", Amount: 100 }], allocations: [], monthlyHistory: [] };
+  let content = await serializeDatabase("salary", base, dataKey);
+  let exists = true;
+  const writes = [];
+  resetDatabaseTracking();
+  state.githubToken = "test-token";
+  state.dataKey = dataKey;
+  state.fileShas = {};
+  state.db = {};
+  globalThis.fetch = async (input, options = {}) => {
+    if ((options.method || "GET") === "GET") {
+      return exists ? jsonResponse({ content, sha: "original", encoding: "base64" })
+        : jsonResponse({ message: "Not Found" }, 404);
+    }
+    const body = JSON.parse(options.body);
+    writes.push(body);
+    if (body.sha) return jsonResponse({ message: "File no longer exists" }, 409);
+    exists = true;
+    content = body.content;
+    return jsonResponse({ content: { sha: "recreated" } });
+  };
+  try {
+    await fetchDatabase("salary");
+    exists = false;
+    state.db.salaries[0].Amount = 200;
+    await commitDatabase("salary");
+    assert.equal(writes.length, 2);
+    assert.equal(writes[1].sha, undefined);
+    assert.deepEqual(await parseDatabase(content, "salary", dataKey), state.db);
+    assert.equal(state.fileShas["data/salary.xlsx"], "recreated");
+  } finally {
+    globalThis.fetch = previousFetch;
+    Object.assign(state, previousState);
+    resetDatabaseTracking();
+  }
+});
+
+test("a session from before a deployment reset cannot save into the fresh workspace", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousState = { githubToken: state.githubToken, fileShas: state.fileShas };
+  resetDatabaseTracking();
+  state.githubToken = "test-token";
+  state.fileShas = {};
+  setWorkspaceGeneration("old-version");
+  const requests = [];
+  globalThis.fetch = async (input, options = {}) => {
+    requests.push(options.method || "GET");
+    assert.ok(new URL(input).pathname.endsWith("/data/.deployment.json"));
+    return jsonResponse({
+      content: Buffer.from(JSON.stringify({ version: "new-version" })).toString("base64"),
+      sha: "marker", encoding: "base64"
+    });
+  };
+  try {
+    await assert.rejects(commitDatabase("salary"), error => error.code === "WORKSPACE_REPLACED");
+    assert.deepEqual(requests, ["GET"]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    Object.assign(state, previousState);
+    resetDatabaseTracking();
+  }
+});
+
+test("a deployment change during a failed save prevents recreating the old workbook", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousState = { githubToken: state.githubToken, dataKey: state.dataKey, fileShas: state.fileShas, db: state.db };
+  const { dataKey } = await createWorkspaceKeyring("deployment-race-test");
+  state.githubToken = "test-token";
+  state.dataKey = dataKey;
+  state.fileShas = { "data/salary.xlsx": "old-sha" };
+  state.db = { salaries: [{ ID: "old-record", Amount: 100 }], allocations: [], monthlyHistory: [] };
+  resetDatabaseTracking();
+  setWorkspaceGeneration("old-version");
+  let writeCount = 0;
+  globalThis.fetch = async (input, options = {}) => {
+    if (new URL(input).pathname.endsWith("/data/.deployment.json")) {
+      return jsonResponse({
+        content: Buffer.from(JSON.stringify({ version: writeCount ? "new-version" : "old-version" })).toString("base64"),
+        sha: "marker", encoding: "base64"
+      });
+    }
+    assert.equal(options.method, "PUT", "old session should not read/recreate archived workbooks");
+    writeCount += 1;
+    return jsonResponse({ message: "sha does not match" }, 409);
+  };
+  try {
+    await assert.rejects(commitDatabase("salary"), error => error.code === "WORKSPACE_REPLACED");
+    assert.equal(writeCount, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+    Object.assign(state, previousState);
+    resetDatabaseTracking();
   }
 });
 

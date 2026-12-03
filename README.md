@@ -41,6 +41,21 @@ If an encrypted workbook is missing while the workspace key exists, sign-in recr
 
 The old plaintext `budget_database.xlsx` is not migrated or overwritten. If it exists, back it up and resolve it before setting up the encrypted workbooks.
 
+## Deployment resets and backup downloads
+
+**Every new deployed code revision starts an empty financial workspace.** The first successful sign-in performs the reset, not the build: the browser needs the unlocked encryption key to create new encrypted workbooks. Do not delete database files manually before deployment.
+
+- The Pages workflow embeds its commit SHA as `VITE_WORKSPACE_VERSION`. Local development without this variable does not reset data. Redeploying the same revision does not reset it again.
+- Before resetting, the app archives every existing `data/*.xlsx` file (including custom-module workbooks) and copies `data/.vault.json` under `backups/<timestamp>-<version>/data/`. The current encrypted key remains in place so the same password continues to work.
+- Archiving, the dated backup index, the deployment marker, and all six new empty standard workbooks are committed atomically. A concurrent GitHub update causes a bounded retry from the latest commit, never a force push. If archiving fails, sign-in stops without resetting data.
+- Existing custom-module definitions and rows are archived, not copied into the new workspace. Already-open sessions cannot save into a workspace reset by a newer deployment; reload and sign in to use the fresh workspace.
+- Changes only under `data/` or `backups/` do not trigger Pages deployments. This prevents a save/reset/deployment loop.
+- Open **Menu → Database backups** after sign-in. Download each original encrypted Excel/key file, or download a JSON bundle containing all files as base64 plus the archive manifest. These are encrypted backups, not plaintext spreadsheets. Keep the password/token that protected the key at backup time. There is no automatic backup deletion or in-app restore.
+
+The sign-in token needs repository **Contents: Read and write** permission, including permission to update the default branch. Branch protection that disallows these writes must be resolved before a deployment reset can proceed. Backups have the repository's visibility; use a private data repository when appropriate. Download important backups to another device as well.
+
+If a workbook is deleted outside the app during a session, a save recreates it from that session's current in-memory records, provided the deployment has not changed. This does not recover records that were never loaded. Normal independent edits still merge; incompatible edits stop rather than silently overwrite data.
+
 ## Planning behavior
 
 - Income entries can be one-time, every minute, hourly, daily, monthly, or yearly. Forecasts count scheduled receipts in the selected calendar month; the accrued figure is an estimate based on the device's current time, not a bank-confirmed balance.

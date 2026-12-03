@@ -10,6 +10,7 @@ import {
   updateAccessToken
 } from "./modules/auth.js";
 import { cancelEditChat, closeChatDrawer, deleteChatMessage, handleChatSubmit, openChatDrawer, refreshChatMessages, startEditChat, updateChatBadge } from "./modules/chat.js";
+import { downloadDatabaseBackup, openDatabaseBackups } from "./modules/backups.js";
 import { confirmInstallmentDone, deleteLoan, deleteLoanPayment, openLoanModal, openPayInstallmentModal, renderLoansView, saveLoanForm } from "./modules/loans.js";
 import { applyPartialExpense, deleteOccExpense, deleteOccasion, openExecuteExpenseModal, openOccExpenseModal, openOccasionModal, renderOccasionsView, saveOccExpenseForm, saveOccasionForm } from "./modules/occasions.js";
 import { renderOverviewView } from "./modules/overview.js";
@@ -111,6 +112,7 @@ Object.assign(window, {
   deleteOccExpense,
   deleteOccasion,
   deleteSalary,
+  downloadDatabaseBackup,
   exportPdf,
   goTab,
   handleChatSubmit,
@@ -120,6 +122,7 @@ Object.assign(window, {
   openChatDrawer,
   openCloseMonthModal,
   openDrawer,
+  openDatabaseBackups,
   openExecuteExpenseModal,
   openLoanModal,
   openOccExpenseModal,

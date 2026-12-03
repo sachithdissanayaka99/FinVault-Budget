@@ -14,6 +14,23 @@ const REPOSITORY_PATH = `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIC
 const databaseCommitQueues = new Map();
 const databaseSnapshots = new Map();
 const conflictedDatabases = new Set();
+const DEPLOYMENT_PATH = "data/.deployment.json";
+let workspaceGeneration;
+
+function setWorkspaceGeneration(generation) {
+  workspaceGeneration = generation;
+}
+
+async function assertWorkspaceGeneration() {
+  if (workspaceGeneration === undefined) return;
+  const file = await getFile(DEPLOYMENT_PATH);
+  const generation = file ? JSON.parse(decodeBase64Text(file.content)).version : null;
+  if (generation !== workspaceGeneration) {
+    const error = new Error("A new deployment has started a fresh workspace. Your previous databases are in Database backups. Reload and sign in before making more changes.");
+    error.code = "WORKSPACE_REPLACED";
+    throw error;
+  }
+}
 
 function cloneData(value) {
   return JSON.parse(JSON.stringify(value));
@@ -120,6 +137,7 @@ function mergeDatabase(domain, base, local, remote) {
 function resetDatabaseTracking() {
   databaseSnapshots.clear();
   conflictedDatabases.clear();
+  workspaceGeneration = undefined;
 }
 
 function encodeBase64Text(value) {
@@ -183,10 +201,20 @@ async function validateGitHubAccess() {
   }
 }
 
-async function getFile(filePath) {
-  const response = await githubRequest(contentApiPath(filePath));
+async function repositoryJson(path, options = {}) {
+  const response = await githubRequest(`${REPOSITORY_PATH}${path}`, options);
+  if (!response.ok) {
+    const error = new Error(await responseError(response, "Unable to update workspace backups"));
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+async function getFile(filePath, ref) {
+  const response = await githubRequest(`${contentApiPath(filePath)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`);
   if (response.status === 404) {
-    state.fileShas[filePath] = null;
+    if (!ref) state.fileShas[filePath] = null;
     return null;
   }
   if (!response.ok) {
@@ -197,7 +225,7 @@ async function getFile(filePath) {
   if (typeof payload.content !== "string" || typeof payload.sha !== "string" || payload.encoding !== "base64") {
     throw new Error(`GitHub returned an invalid file response for ${filePath}.`);
   }
-  state.fileShas[filePath] = payload.sha;
+  if (!ref) state.fileShas[filePath] = payload.sha;
   return { content: payload.content.replace(/\s/g, ""), sha: payload.sha };
 }
 
@@ -334,6 +362,7 @@ async function commitDatabaseNow(domain) {
   if (conflictedDatabases.has(domain)) {
     throw concurrentEditError(domain, `Concurrent updates to ${schema.path} could not be merged.`);
   }
+  await assertWorkspaceGeneration();
 
   let base = cloneData(databaseSnapshots.get(domain) || captureDatabase(domain));
   let snapshot = captureDatabase(domain);
@@ -351,8 +380,13 @@ async function commitDatabaseNow(domain) {
 
       let remote;
       try {
+        await assertWorkspaceGeneration();
         const latestFile = await getFile(schema.path);
-        if (!latestFile) throw new Error("The latest workbook no longer exists.");
+        if (!latestFile) {
+          snapshot = captureDatabase(domain);
+          content = await serializeDatabase(domain, snapshot, state.dataKey);
+          continue;
+        }
         if (domain === "customModules") {
           const latestDatabase = await loadDatabase(domain, latestFile);
           if (latestDatabase.missingModules.length) {
@@ -363,6 +397,7 @@ async function commitDatabaseNow(domain) {
           remote = await parseDatabase(latestFile.content, domain, state.dataKey);
         }
       } catch (loadError) {
+        if (loadError.code === "WORKSPACE_REPLACED") throw loadError;
         throw concurrentEditError(
           domain,
           `GitHub reported a concurrent update, but the latest ${schema.path} could not be loaded: ${loadError.message}`
@@ -426,5 +461,8 @@ export {
   fetchDatabase,
   fetchAllDatabases,
   commitDatabase,
-  resetDatabaseTracking
+  resetDatabaseTracking,
+  repositoryJson,
+  setWorkspaceGeneration,
+  DEPLOYMENT_PATH
 };
