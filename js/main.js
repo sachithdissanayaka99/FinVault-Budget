@@ -12,7 +12,7 @@ import { cancelEditChat, closeChatDrawer, deleteChatMessage, handleChatSubmit, o
 import { confirmInstallmentDone, deleteLoan, deleteLoanPayment, openLoanModal, openPayInstallmentModal, renderLoansView, saveLoanForm } from "./modules/loans.js";
 import { applyPartialExpense, deleteOccExpense, deleteOccasion, openExecuteExpenseModal, openOccExpenseModal, openOccasionModal, renderOccasionsView, saveOccExpenseForm, saveOccasionForm } from "./modules/occasions.js";
 import { renderOverviewView } from "./modules/overview.js";
-import { deleteAlloc, deleteHistory, deleteSalary, openAllocModal, openCloseMonthModal, openSalaryModal, renderSalaryView, saveAllocForm, saveMonthHistory, saveSalaryForm } from "./modules/salary.js";
+import { changeActiveMonth, deleteAlloc, deleteHistory, deleteSalary, openAllocModal, openCloseMonthModal, openSalaryModal, renderExpensesView, renderSalaryView, saveAllocForm, saveMonthHistory, saveSalaryForm } from "./modules/salary.js";
 import { currentYM } from "./state.js";
 import { closeDrawer, openDrawer } from "./ui/drawer.js";
 import { closeModal } from "./ui/modal.js";
@@ -33,6 +33,7 @@ async function persistAndRender(commitMsg, domain) {
 
 function renderAllUserViews() {
     renderSalaryView();
+    renderExpensesView();
     renderOccasionsView();
     renderLoansView();
     renderOverviewView();
@@ -41,6 +42,7 @@ function renderAllUserViews() {
 // Existing markup and generated forms retain their inline event handlers.
 Object.assign(window, {
   applyPartialExpense,
+  changeActiveMonth,
   cancelWorkspaceMigration,
   cancelEditChat,
   closeChatDrawer,

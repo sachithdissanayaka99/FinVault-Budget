@@ -203,6 +203,7 @@ async function logout() {
     monthlyHistory: [],
     occasions: [],
     occasionExpenses: [],
+    occasionPayments: [],
     loans: [],
     loanPayments: [],
     customModules: [],

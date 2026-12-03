@@ -1,20 +1,39 @@
+import { getIncomeProjection } from "../core/cashflow.js";
+import { getMonthlyBudget } from "../core/monthly-budget.js";
 import { esc, fmt, todayStr, uid } from "../core/utils.js";
 import { persistAndRender } from "../main.js";
 import { currentYM, state } from "../state.js";
 import { closeModal, openModal } from "../ui/modal.js";
 
+const INCOME_FREQUENCIES = [
+  ["once", "One-time"],
+  ["minute", "Every minute"],
+  ["hourly", "Hourly"],
+  ["daily", "Daily"],
+  ["monthly", "Monthly"],
+  ["yearly", "Yearly"]
+];
+
+function localDateTimeInput(date = new Date()) {
+  const pad = value => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function incomeFrequencyLabel(frequency) {
+  return INCOME_FREQUENCIES.find(([value]) => value === frequency)?.[1] || "One-time";
+}
+
 function openSalaryModal(id = null) {
     const item = id ? state.db.salaries.find(s => s.ID === id) : null;
-    const ym = document.getElementById("activeMonth").value || currentYM;
+    const defaultDate = localDateTimeInput();
+    const itemDate = item?.Date
+      ? item.Date.length === 10 ? `${item.Date}T09:00` : item.Date.slice(0, 16)
+      : defaultDate;
     openModal(item ? "Edit Income Entry" : "Add Salary / Income", `
       <div class="form-grid">
         <div class="field">
-          <label>Period (Month)</label>
-          <input type="month" id="fSalMonth" value="${esc(item ? item.Month : ym)}" />
-        </div>
-        <div class="field">
-          <label>Date Received</label>
-          <input type="date" id="fSalDate" value="${esc(item ? item.Date : todayStr())}" />
+          <label>Date Received / Starts</label>
+          <input type="datetime-local" id="fSalDate" value="${esc(itemDate)}" />
         </div>
         <div class="field">
           <label>Income Source</label>
@@ -22,9 +41,18 @@ function openSalaryModal(id = null) {
         </div>
         <div class="field">
           <label>Amount</label>
-          <input type="number" id="fSalAmt" value="${item ? item.Amount : ""}" placeholder="0.00" />
+          <input type="number" id="fSalAmt" min="0.01" step="0.01" value="${item ? item.Amount : ""}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Auto-renew</label>
+          <select id="fSalFrequency">
+            ${INCOME_FREQUENCIES.map(([value, label]) =>
+              `<option value="${value}" ${(item?.Frequency || "once") === value ? "selected" : ""}>${label}</option>`
+            ).join("")}
+          </select>
         </div>
       </div>
+      <p class="item-meta">Recurring income is projected from the start date through the selected month.</p>
       <div class="field" style="margin-top:0.7rem;">
         <label>Notes</label>
         <input type="text" id="fSalNotes" value="${esc(item ? item.Notes : "")}" placeholder="Optional reference" />
@@ -38,14 +66,16 @@ function openSalaryModal(id = null) {
 function saveSalaryForm(id) {
     const source = document.getElementById("fSalSource").value.trim();
     const amt = Number(document.getElementById("fSalAmt").value);
-    if (!source || amt <= 0) return alert("Enter a valid income source and amount.");
+    const startDate = document.getElementById("fSalDate").value;
+    if (!source || !Number.isFinite(amt) || amt <= 0 || !startDate) return alert("Enter a valid income source, amount, and start date.");
 
     const record = {
       ID: id || uid("SAL"),
-      Month: document.getElementById("fSalMonth").value || currentYM,
+      Month: startDate.slice(0, 7),
       Source_Name: source,
       Amount: amt,
-      Date: document.getElementById("fSalDate").value || todayStr(),
+      Date: startDate,
+      Frequency: document.getElementById("fSalFrequency").value,
       Notes: document.getElementById("fSalNotes").value.trim()
     };
 
@@ -117,14 +147,22 @@ function saveAllocForm(id) {
     const name = document.getElementById("fAlcName").value.trim();
     const alloc = Number(document.getElementById("fAlcAlloc").value);
     const used = Number(document.getElementById("fAlcUsed").value || 0);
-    if (!name || alloc <= 0) return alert("Enter a valid allocation name and target amount.");
+    const month = document.getElementById("fAlcMonth").value;
+    if (!name || !Number.isFinite(alloc) || alloc <= 0 || !Number.isFinite(used) || used < 0 || !month) {
+      return alert("Enter a valid allocation name, target amount, contributed amount, and period.");
+    }
+
+    const available = getMonthlyBudget(state.db, month, id).available;
+    if (Math.max(alloc, used) > available) {
+      return alert(`This allocation exceeds the projected amount available for ${month} (${fmt(Math.max(0, available))}).`);
+    }
 
     let status = document.getElementById("fAlcStatus").value;
     if (used >= alloc) status = "Achieved";
 
     const record = {
       ID: id || uid("ALC"),
-      Month: document.getElementById("fAlcMonth").value || currentYM,
+      Month: month,
       Category_Name: name,
       Bucket_Type: document.getElementById("fAlcType").value,
       Allocated_Amount: alloc,
@@ -153,9 +191,9 @@ function openCloseMonthModal(editId = null) {
     const ym = document.getElementById("activeMonth").value || currentYM;
     const existing = editId ? state.db.monthlyHistory.find(h => h.ID === editId) : null;
 
-    const mSalaries = state.db.salaries.filter(s => s.Month === ym);
+    const monthlyBudget = getMonthlyBudget(state.db, ym);
     const mAllocs = state.db.allocations.filter(a => a.Month === ym);
-    const totSal = mSalaries.reduce((s, r) => s + Number(r.Amount || 0), 0);
+    const totSal = monthlyBudget.projectedIncome;
     const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
     const savAchieved = mAllocs.filter(a => a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
     const nonSavExp = mAllocs.filter(a => a.Bucket_Type !== "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
@@ -237,67 +275,45 @@ function deleteHistory(id) {
 
 function renderSalaryView() {
     const ym = document.getElementById("activeMonth").value || currentYM;
-    const mSals = state.db.salaries.filter(s => s.Month === ym);
+    const expenseMonth = document.getElementById("expenseMonth");
+    if (expenseMonth && expenseMonth.value !== ym) expenseMonth.value = ym;
+    const monthlyBudget = getMonthlyBudget(state.db, ym);
+    const incomeProjection = getIncomeProjection(state.db.salaries, ym);
+    const mSals = incomeProjection.sources;
     const mAllocs = state.db.allocations.filter(a => a.Month === ym);
 
-    const totSalary = mSals.reduce((s, r) => s + Number(r.Amount || 0), 0);
-    const totAlloc = mAllocs.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
-    const unallocated = totSalary - totAlloc;
-    const savBuckets = mAllocs.filter(a => a.Bucket_Type === "Savings");
-    const savTarget = savBuckets.reduce((s, r) => s + Number(r.Allocated_Amount || 0), 0);
-    const savActual = savBuckets.reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
-    const savPct = savTarget > 0 ? Math.min(100, Math.round((savActual / savTarget) * 100)) : 0;
-
+    const totSalary = monthlyBudget.projectedIncome;
+    const accruedIncome = incomeProjection.accrued;
+    const totAlloc = monthlyBudget.allocated;
+    const unallocated = monthlyBudget.available;
     document.getElementById("salKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">Total Income</div><div class="val">${fmt(totSalary)}</div><div class="sub">${mSals.length} source(s)</div></div>
+      <div class="kpi"><div class="lbl">Projected Income</div><div class="val">${fmt(totSalary)}</div><div class="sub">${mSals.length} active source(s) in ${ym}</div></div>
       <div class="kpi"><div class="lbl">Allocated</div><div class="val">${fmt(totAlloc)}</div><div class="sub">${mAllocs.length} item(s)</div></div>
       <div class="kpi ${unallocated < 0 ? "danger" : ""}"><div class="lbl">Unallocated</div><div class="val">${fmt(unallocated)}</div><div class="sub">${unallocated < 0 ? "Over-allocated" : "Available"}</div></div>
-      <div class="kpi"><div class="lbl">Savings (${savPct}%)</div><div class="val">${fmt(savActual)}</div><div class="sub">Goal: ${fmt(savTarget)}</div></div>
+      <div class="kpi"><div class="lbl">Accrued to Date</div><div class="val">${fmt(accruedIncome)}</div><div class="sub">Estimated received so far</div></div>
     `;
 
     document.getElementById("salariesTable").innerHTML = mSals.length ? `
       <table>
-        <thead><tr><th>Source</th><th>Date</th><th>Amount</th><th>Notes</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Source</th><th>Starts</th><th>Per Receipt</th><th>Renewal</th><th>Receipts</th><th>Monthly Projection</th><th>Actions</th></tr></thead>
         <tbody>
-          ${mSals.map(s => `
+          ${mSals.map(({ income, occurrences, projected }) => `
             <tr>
-              <td><strong>${esc(s.Source_Name)}</strong></td>
-              <td>${esc(s.Date)}</td>
-              <td><strong>${fmt(s.Amount)}</strong></td>
-              <td>${esc(s.Notes)}</td>
+              <td><strong>${esc(income.Source_Name)}</strong><br><small style="color:var(--slate-500)">${esc(income.Notes)}</small></td>
+              <td>${esc(String(income.Date || ""))}</td>
+              <td><strong>${fmt(income.Amount)}</strong></td>
+              <td><span class="badge b-teal">${esc(incomeFrequencyLabel(income.Frequency || "once"))}</span></td>
+              <td>${occurrences}</td>
+              <td><strong>${fmt(projected)}</strong></td>
               <td class="actions-cell">
-                <button class="btn btn-xs btn-outline" onclick="openSalaryModal('${s.ID}')">Edit</button>
-                <button class="btn btn-xs btn-danger" onclick="deleteSalary('${s.ID}')">Delete</button>
+                <button class="btn btn-xs btn-outline" onclick="openSalaryModal('${income.ID}')">Edit</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteSalary('${income.ID}')">Delete</button>
               </td>
             </tr>
           `).join("")}
         </tbody>
       </table>
     ` : `<div class="empty-state">No income recorded for ${ym}.</div>`;
-
-    document.getElementById("allocTable").innerHTML = mAllocs.length ? `
-      <table>
-        <thead><tr><th>Item</th><th>Type</th><th>Target</th><th>Actual</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
-          ${mAllocs.map(a => {
-            const bCls = a.Status === "Achieved" ? "b-green" : a.Status === "In Progress" ? "b-yellow" : "b-teal";
-            return `
-              <tr>
-                <td><strong>${esc(a.Category_Name)}</strong><br><small style="color:var(--slate-500)">${esc(a.Notes)}</small></td>
-                <td><span class="badge b-teal">${esc(a.Bucket_Type)}</span></td>
-                <td>${fmt(a.Allocated_Amount)}</td>
-                <td><strong>${fmt(a.Actual_Used)}</strong></td>
-                <td><span class="badge ${bCls}">${esc(a.Status)}</span></td>
-                <td class="actions-cell">
-                  <button class="btn btn-xs btn-outline" onclick="openAllocModal('${a.ID}')">Edit</button>
-                  <button class="btn btn-xs btn-danger" onclick="deleteAlloc('${a.ID}')">Delete</button>
-                </td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    ` : `<div class="empty-state">No allocations configured for ${ym}.</div>`;
 
     const sortedHist = [...state.db.monthlyHistory].sort((a, b) => String(b.Month).localeCompare(String(a.Month)));
     document.getElementById("historyTable").innerHTML = sortedHist.length ? `
@@ -323,4 +339,66 @@ function renderSalaryView() {
     ` : `<div class="empty-state">No monthly history archived yet.</div>`;
   }
 
-export { openSalaryModal, saveSalaryForm, deleteSalary, openAllocModal, saveAllocForm, deleteAlloc, openCloseMonthModal, saveMonthHistory, deleteHistory, renderSalaryView };
+function renderExpensesView() {
+    const ym = document.getElementById("activeMonth").value || currentYM;
+    const monthInput = document.getElementById("expenseMonth");
+    if (monthInput && monthInput.value !== ym) monthInput.value = ym;
+    const monthlyBudget = getMonthlyBudget(state.db, ym);
+    const allocations = state.db.allocations.filter(allocation => allocation.Month === ym);
+    const allocated = monthlyBudget.allocated;
+    const contributed = allocations.reduce((sum, allocation) => sum + Number(allocation.Actual_Used || 0), 0);
+    const available = monthlyBudget.available;
+
+    document.getElementById("expenseKpis").innerHTML = `
+      <div class="kpi"><div class="lbl">Monthly Income Forecast</div><div class="val">${fmt(monthlyBudget.projectedIncome)}</div></div>
+      <div class="kpi"><div class="lbl">Planned Allocations</div><div class="val">${fmt(allocated)}</div><div class="sub">${allocations.length} item(s)</div></div>
+      <div class="kpi"><div class="lbl">Loan & Occasion Commitments</div><div class="val">${fmt(monthlyBudget.loanCommitments + monthlyBudget.occasionCommitments)}</div></div>
+      <div class="kpi ${available < 0 ? "danger" : ""}"><div class="lbl">Available to Allocate</div><div class="val">${fmt(available)}</div></div>
+    `;
+
+    document.getElementById("allocTable").innerHTML = allocations.length ? `
+      <table>
+        <thead><tr><th>Allocation</th><th>Type</th><th>Target</th><th>Actual</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${allocations.map(allocation => {
+            const badgeClass = allocation.Status === "Achieved" ? "b-green" : allocation.Status === "In Progress" ? "b-yellow" : "b-teal";
+            return `
+              <tr>
+                <td><strong>${esc(allocation.Category_Name)}</strong><br><small style="color:var(--slate-500)">${esc(allocation.Notes)}</small></td>
+                <td><span class="badge b-teal">${esc(allocation.Bucket_Type)}</span></td>
+                <td>${fmt(allocation.Allocated_Amount)}</td>
+                <td><strong>${fmt(allocation.Actual_Used)}</strong></td>
+                <td><span class="badge ${badgeClass}">${esc(allocation.Status)}</span></td>
+                <td class="actions-cell">
+                  <button class="btn btn-xs btn-outline" onclick="openAllocModal('${allocation.ID}')">Edit</button>
+                  <button class="btn btn-xs btn-danger" onclick="deleteAlloc('${allocation.ID}')">Delete</button>
+                </td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state">No allocations configured for ${ym}.</div>`;
+  }
+
+function changeActiveMonth(month) {
+  if (!month) return;
+  document.getElementById("activeMonth").value = month;
+  renderSalaryView();
+  renderExpensesView();
+}
+
+export {
+  openSalaryModal,
+  saveSalaryForm,
+  deleteSalary,
+  openAllocModal,
+  saveAllocForm,
+  deleteAlloc,
+  openCloseMonthModal,
+  saveMonthHistory,
+  deleteHistory,
+  renderSalaryView,
+  renderExpensesView,
+  changeActiveMonth
+};

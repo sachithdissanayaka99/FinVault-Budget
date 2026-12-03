@@ -11,6 +11,7 @@ const GITHUB_API_URL = "https://api.github.com";
 const GITHUB_OWNER = import.meta.env?.VITE_GITHUB_OWNER || "sachithdissanayaka99";
 const GITHUB_REPO = import.meta.env?.VITE_GITHUB_REPO || "FinVault-Budget";
 const REPOSITORY_PATH = `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}`;
+const databaseCommitQueues = new Map();
 
 function encodeBase64Text(value) {
   return btoa(unescape(encodeURIComponent(value)));
@@ -170,7 +171,7 @@ async function fetchAllDatabases() {
   }
 }
 
-async function commitDatabase(domain) {
+async function commitDatabaseNow(domain) {
   const schema = DATABASE_SCHEMAS[domain];
   if (!schema) throw new Error(`Unknown database: ${domain}`);
   const content = await serializeDatabase(domain, state.db, state.dataKey);
@@ -185,6 +186,22 @@ async function commitDatabase(domain) {
     await removeFile(customModulePath(moduleId));
   }
   state.deletedCustomModuleIds = [];
+}
+
+async function commitDatabase(domain) {
+  const schema = DATABASE_SCHEMAS[domain];
+  if (!schema) throw new Error(`Unknown database: ${domain}`);
+
+  const previous = databaseCommitQueues.get(schema.path) || Promise.resolve();
+  const operation = previous.catch(() => {}).then(() => commitDatabaseNow(domain));
+  databaseCommitQueues.set(schema.path, operation);
+  try {
+    await operation;
+  } finally {
+    if (databaseCommitQueues.get(schema.path) === operation) {
+      databaseCommitQueues.delete(schema.path);
+    }
+  }
 }
 
 export {

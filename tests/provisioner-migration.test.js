@@ -17,6 +17,7 @@ function emptyDatabase() {
     monthlyHistory: [],
     occasions: [],
     occasionExpenses: [],
+    occasionPayments: [],
     loans: [],
     loanPayments: [],
     customModules: [],

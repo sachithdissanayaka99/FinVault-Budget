@@ -8,11 +8,12 @@ const state = {
   deletedCustomModuleIds: [],
   db: {
     users: [],           // { User_ID, Full_Name, Username, Password_Hash, Status, Vault_Token, Created_At }
-    salaries: [],        // { ID, Month, Source_Name, Amount, Date, Notes }
+    salaries: [],        // { ID, Month, Source_Name, Amount, Date, Frequency, Notes }
     allocations: [],     // { ID, Month, Category_Name, Bucket_Type, Allocated_Amount, Actual_Used, Status, Notes }
     monthlyHistory: [],  // { ID, Month, Total_Salary, Total_Allocated, Total_Expenses, Savings_Achieved, Goal_Status, Saved_On, Notes }
     occasions: [],       // { Occasion_ID, Occasion_Name, Event_Date, Total_Budget, Status, Notes }
-    occasionExpenses: [],// { Expense_ID, Occasion_ID, Item_Name, Planned_Amount, Paid_Amount, Status, Notes }
+    occasionExpenses: [],// { Expense_ID, Occasion_ID, Item_Name, Planned_Amount, Paid_Amount, Due_Date, Status, Notes }
+    occasionPayments: [],// { Payment_ID, Expense_ID, Occasion_ID, Month, Amount_Paid, Payment_Date, Notes }
     loans: [],           // { Loan_ID, Loan_Name, Total_Amount, Installment_Amount, Total_Installments, Paid_Installments, Amount_Paid, Next_Due_Date, Status, Notes }
     loanPayments: [],    // { Payment_ID, Loan_ID, Month, Amount_Paid, Payment_Date, Comment }
     customModules: [],   // { Module_ID, Module_Name, Columns: [...], Rows: [...] }

@@ -1,16 +1,16 @@
 import { esc, fmt } from "../core/utils.js";
+import { getMonthlyBudget } from "../core/monthly-budget.js";
 import { currentYM, state } from "../state.js";
 
 function renderOverviewView() {
     const ym = document.getElementById("activeMonth").value || currentYM;
-    const totSal = state.db.salaries.filter(s => s.Month === ym).reduce((s, r) => s + Number(r.Amount || 0), 0);
-    const savActual = state.db.allocations.filter(a => a.Month === ym && a.Bucket_Type === "Savings").reduce((s, r) => s + Number(r.Actual_Used || 0), 0);
+    const monthlyBudget = getMonthlyBudget(state.db, ym);
     const occRem = state.db.occasions.reduce((s, o) => s + Number(o.Total_Budget || 0), 0) - state.db.occasionExpenses.reduce((s, e) => s + Number(e.Paid_Amount || 0), 0);
     const loanRem = Math.max(0, state.db.loans.reduce((s, l) => s + Number(l.Total_Amount || 0), 0) - state.db.loans.reduce((s, l) => s + Number(l.Amount_Paid || 0), 0));
 
     document.getElementById("ovKpis").innerHTML = `
-      <div class="kpi"><div class="lbl">${ym} Income</div><div class="val">${fmt(totSal)}</div></div>
-      <div class="kpi"><div class="lbl">${ym} Savings</div><div class="val">${fmt(savActual)}</div></div>
+      <div class="kpi"><div class="lbl">${ym} Income Forecast</div><div class="val">${fmt(monthlyBudget.projectedIncome)}</div></div>
+      <div class="kpi ${monthlyBudget.available < 0 ? "danger" : ""}"><div class="lbl">Available to Allocate</div><div class="val">${fmt(monthlyBudget.available)}</div></div>
       <div class="kpi"><div class="lbl">Occasion Balance</div><div class="val">${fmt(occRem)}</div></div>
       <div class="kpi warn"><div class="lbl">Loan Debt</div><div class="val">${fmt(loanRem)}</div></div>
     `;

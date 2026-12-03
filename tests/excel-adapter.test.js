@@ -26,6 +26,7 @@ function emptyDatabase() {
     monthlyHistory: [],
     occasions: [],
     occasionExpenses: [],
+    occasionPayments: [],
     loans: [],
     loanPayments: [],
     customModules: [],
@@ -47,6 +48,7 @@ test("encrypted database workbooks round-trip without exposing record text", asy
     monthlyHistory: [{ ID: "history-1", Month: "2026-01", Total_Salary: 1000, Total_Allocated: 100, Total_Expenses: 0, Savings_Achieved: 900, Goal_Status: "met", Saved_On: "2026-02-01", Notes: "" }],
     occasions: [{ Occasion_ID: "occasion-1", Occasion_Name: "Trip", Event_Date: "2026-05-01", Total_Budget: 500, Status: "active", Notes: "" }],
     occasionExpenses: [{ Expense_ID: "expense-1", Occasion_ID: "occasion-1", Item_Name: "Travel", Planned_Amount: 200, Paid_Amount: 0, Status: "planned", Notes: "" }],
+    occasionPayments: [{ Payment_ID: "occ-payment-1", Expense_ID: "expense-1", Occasion_ID: "occasion-1", Month: "2026-02", Amount_Paid: 50, Payment_Date: "2026-02-01T10:00", Notes: "" }],
     loans: [{ Loan_ID: "loan-1", Loan_Name: "Car", Total_Amount: 10000, Installment_Amount: 500, Total_Installments: 20, Paid_Installments: 1, Amount_Paid: 500, Next_Due_Date: "2026-03-01", Status: "active", Notes: "" }],
     loanPayments: [{ Payment_ID: "payment-1", Loan_ID: "loan-1", Month: "2026-02", Amount_Paid: 500, Payment_Date: "2026-02-01", Comment: "" }],
     customModules: [{ Module_ID: "module-1", Module_Name: "Assets", Columns: ["Item"], Rows: [] }],
@@ -57,7 +59,7 @@ test("encrypted database workbooks round-trip without exposing record text", asy
   for (const [domain, expected] of Object.entries({
     users: { users: database.users },
     salary: { salaries: database.salaries, allocations: database.allocations, monthlyHistory: database.monthlyHistory },
-    occasions: { occasions: database.occasions, occasionExpenses: database.occasionExpenses },
+    occasions: { occasions: database.occasions, occasionExpenses: database.occasionExpenses, occasionPayments: database.occasionPayments },
     loans: { loans: database.loans, loanPayments: database.loanPayments },
     chat: { chatMessages: database.chatMessages },
     customModules: { customModules: [{ Module_ID: "module-1", Module_Name: "Assets", Columns: ["Item"], Rows: [] }] }

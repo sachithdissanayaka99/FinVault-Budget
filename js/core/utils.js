@@ -8,8 +8,14 @@ function fmt(n) {
     return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+let idFallbackCounter = 0;
+
 function uid(prefix) {
-    return `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+    if (typeof globalThis.crypto?.randomUUID === "function") {
+      return `${prefix}-${globalThis.crypto.randomUUID()}`;
+    }
+    idFallbackCounter += 1;
+    return `${prefix}-${Date.now().toString(36).toUpperCase()}-${idFallbackCounter.toString(36).toUpperCase()}`;
   }
 
 function todayStr() {

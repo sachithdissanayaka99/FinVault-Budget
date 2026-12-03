@@ -39,6 +39,17 @@ The app creates the encrypted data files on first setup:
 
 The old plaintext `budget_database.xlsx` is not migrated or overwritten. If it or incomplete data files already exist, back them up and resolve them before setting up the encrypted workbooks.
 
+## Planning behavior
+
+- Income entries can be one-time, every minute, hourly, daily, monthly, or yearly. Forecasts count scheduled receipts in the selected calendar month; the accrued figure is an estimate based on the device's current time, not a bank-confirmed balance.
+- Allocations and contributions are managed in **Expenses**. New or edited allocations are checked against projected income after existing allocations, scheduled loan payments, and occasion budgets.
+- Loan schedules support minute, hour, day, and month intervals. Due status uses the browser's local time, and recorded payments appear in the loan payment history.
+- Occasion payments are stored with their payment date and month so an early payment reduces the remaining event budget in its due month. Avoid entering the same cost as both an allocation and an occasion or loan commitment.
+
+## Email reminders
+
+Automatic email reminders are not currently available. GitHub Pages only serves the app while a user visits it, so browser-side JavaScript cannot reliably send reminders when the app is closed or the device is offline. Reliable scheduled email needs a separate background service and an email provider; adding a browser-only email client would provide best-effort reminders, not dependable delivery.
+
 ## Project structure
 
 - `index.html`: app shell and static markup.

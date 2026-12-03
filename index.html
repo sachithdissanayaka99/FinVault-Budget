@@ -111,7 +111,7 @@
       <div class="month-bar">
         <div style="display:flex; align-items:center; gap:0.5rem;">
           <span style="font-size:0.8rem; font-weight:700; color:var(--slate-700);">Period</span>
-          <input type="month" id="activeMonth" onchange="renderSalaryView()" />
+          <input type="month" id="activeMonth" onchange="changeActiveMonth(this.value)" />
         </div>
         <button class="btn btn-success btn-xs" onclick="openCloseMonthModal()">Archive Month</button>
       </div>
@@ -128,18 +128,29 @@
 
       <div class="card">
         <div class="card-hdr">
-          <h2>Allocations & Contributions</h2>
-          <button class="btn btn-xs btn-accent" onclick="openAllocModal()">Add Contribution</button>
-        </div>
-        <div class="table-wrap" id="allocTable"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-hdr">
           <h2>Monthly History</h2>
           <button class="btn btn-xs btn-outline" onclick="openCloseMonthModal()">Save Snapshot</button>
         </div>
         <div class="table-wrap" id="historyTable"></div>
+      </div>
+    </section>
+
+    <!-- EXPENSES & ALLOCATIONS TAB -->
+    <section id="view-expenses" class="view">
+      <div class="month-bar">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <label for="expenseMonth" style="font-size:0.8rem; font-weight:700; color:var(--slate-700);">Period</label>
+          <input type="month" id="expenseMonth" onchange="changeActiveMonth(this.value)" />
+        </div>
+        <button class="btn btn-accent btn-xs" onclick="openAllocModal()">Add Allocation</button>
+      </div>
+      <div class="kpi-grid" id="expenseKpis"></div>
+      <p class="workspace-security-note">Available funds reserve your planned allocations, scheduled loan payments, and active occasion budgets for this month. Avoid entering the same cost as both an allocation and a separate loan or occasion budget.</p>
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Allocations & Contributions</h2>
+        </div>
+        <div class="table-wrap" id="allocTable"></div>
       </div>
     </section>
 
@@ -170,7 +181,7 @@
 
       <div class="card">
         <div class="card-hdr">
-          <h2>Installment Payment Ledger</h2>
+          <h2>Payment History</h2>
         </div>
         <div class="table-wrap" id="loanPaymentsTable"></div>
       </div>
@@ -181,19 +192,23 @@
   <!-- BOTTOM NAVIGATION -->
   <nav class="bottom-nav">
     <button class="nav-item active" data-tab="overview" onclick="goTab('overview')">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
       <span>Overview</span>
     </button>
     <button class="nav-item" data-tab="salary" onclick="goTab('salary')">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16v13H4z"></path><path d="M4 10h16"></path><path d="M8 3.5v3M16 3.5v3M8 14h4M8 17h8"></path></svg>
       <span>Salary</span>
     </button>
+    <button class="nav-item" data-tab="expenses" onclick="goTab('expenses')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12a2 2 0 0 1 2 2v15H6a3 3 0 0 1-3-3v-11a3 3 0 0 1 3-3Z"></path><path d="M3 7.5h17M8 12h8M8 16h5"></path></svg>
+      <span>Expenses</span>
+    </button>
     <button class="nav-item" data-tab="occasions" onclick="goTab('occasions')">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"></path></svg>
       <span>Occasions</span>
     </button>
     <button class="nav-item" data-tab="loans" onclick="goTab('loans')">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"></rect><path d="M2.5 9.5h19M6.5 15h4"></path></svg>
       <span>Loans</span>
     </button>
   </nav>

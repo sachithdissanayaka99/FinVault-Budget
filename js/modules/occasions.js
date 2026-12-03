@@ -1,7 +1,39 @@
 import { esc, fmt, todayStr, uid } from "../core/utils.js";
+import { toLocalDateTimeValue } from "../core/payment-schedule.js";
 import { persistAndRender } from "../main.js";
 import { state } from "../state.js";
 import { closeModal, openModal } from "../ui/modal.js";
+
+function recordOccasionPayment(expense, amount, paymentDate, notes = "") {
+    if (amount > 0) {
+      if (!paymentDate || Number.isNaN(new Date(paymentDate).getTime())) {
+        throw new Error("A valid payment date is required to record an expense payment.");
+      }
+      state.db.occasionPayments.push({
+        Payment_ID: uid("OCP"),
+        Expense_ID: expense.Expense_ID,
+        Occasion_ID: expense.Occasion_ID,
+        Month: paymentDate.slice(0, 7),
+        Amount_Paid: amount,
+        Payment_Date: paymentDate,
+        Notes: notes
+      });
+      return;
+    }
+
+    let reduction = Math.abs(amount);
+    const payments = state.db.occasionPayments
+      .filter(payment => payment.Expense_ID === expense.Expense_ID)
+      .sort((a, b) => String(b.Payment_Date).localeCompare(String(a.Payment_Date)));
+    for (const payment of payments) {
+      if (!reduction) break;
+      const current = Number(payment.Amount_Paid || 0);
+      const adjusted = Math.min(current, reduction);
+      payment.Amount_Paid = current - adjusted;
+      reduction -= adjusted;
+    }
+    state.db.occasionPayments = state.db.occasionPayments.filter(payment => Number(payment.Amount_Paid || 0) > 0);
+  }
 
 function openOccasionModal(occId = null) {
     const occ = occId ? state.db.occasions.find(o => o.Occasion_ID === occId) : null;
@@ -64,13 +96,19 @@ function saveOccasionForm(occId) {
 
 function deleteOccasion(occId) {
     if (!confirm("Delete this occasion and its expense items?")) return;
+    const expenseIds = new Set(state.db.occasionExpenses
+      .filter(expense => expense.Occasion_ID === occId)
+      .map(expense => expense.Expense_ID));
     state.db.occasions = state.db.occasions.filter(o => o.Occasion_ID !== occId);
     state.db.occasionExpenses = state.db.occasionExpenses.filter(e => e.Occasion_ID !== occId);
+    state.db.occasionPayments = state.db.occasionPayments.filter(payment => !expenseIds.has(payment.Expense_ID));
     persistAndRender(`Delete occasion ${occId}`, "occasions");
   }
 
 function openOccExpenseModal(occId, expId = null) {
     const exp = expId ? state.db.occasionExpenses.find(e => e.Expense_ID === expId) : null;
+    const occasion = state.db.occasions.find(item => item.Occasion_ID === occId);
+    const paymentDate = toLocalDateTimeValue(new Date());
     openModal(exp ? "Edit Expense Item" : "Add Planned Expense", `
       <div class="form-grid">
         <div class="field">
@@ -82,8 +120,16 @@ function openOccExpenseModal(occId, expId = null) {
           <input type="number" id="fExpPlan" value="${exp ? exp.Planned_Amount : ""}" placeholder="0.00" />
         </div>
         <div class="field">
+          <label>Due Date</label>
+          <input type="date" id="fExpDue" value="${esc(exp?.Due_Date || occasion?.Event_Date || todayStr())}" />
+        </div>
+        <div class="field">
           <label>Paid Amount</label>
           <input type="number" id="fExpPaid" value="${exp ? exp.Paid_Amount : 0}" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Payment Date & Time (if amount changes)</label>
+          <input type="datetime-local" id="fExpPaymentDate" value="${paymentDate}" />
         </div>
         <div class="field">
           <label>Notes</label>
@@ -100,7 +146,14 @@ function saveOccExpenseForm(occId, expId) {
     const name = document.getElementById("fExpName").value.trim();
     const plan = Number(document.getElementById("fExpPlan").value);
     const paid = Number(document.getElementById("fExpPaid").value || 0);
-    if (!name || plan <= 0) return alert("Enter item name and planned amount.");
+    const paymentDate = document.getElementById("fExpPaymentDate").value;
+    const previousPaid = Number(expId
+      ? state.db.occasionExpenses.find(expense => expense.Expense_ID === expId)?.Paid_Amount || 0
+      : 0);
+    if (!name || !Number.isFinite(plan) || plan <= 0 || !Number.isFinite(paid) || paid < 0 ||
+        (paid > previousPaid && (!paymentDate || Number.isNaN(new Date(paymentDate).getTime())))) {
+      return alert("Enter a valid item name, planned amount, paid amount, and payment date.");
+    }
 
     const status = paid >= plan ? "Completed" : (paid > 0 ? "Partial" : "Planned");
     const rec = {
@@ -109,15 +162,20 @@ function saveOccExpenseForm(occId, expId) {
       Item_Name: name,
       Planned_Amount: plan,
       Paid_Amount: paid,
+      Due_Date: document.getElementById("fExpDue").value,
       Status: status,
       Notes: document.getElementById("fExpNotes").value.trim()
     };
 
     if (expId) {
       const idx = state.db.occasionExpenses.findIndex(e => e.Expense_ID === expId);
-      if (idx > -1) state.db.occasionExpenses[idx] = rec;
+      if (idx > -1) {
+        recordOccasionPayment(rec, paid - Number(state.db.occasionExpenses[idx].Paid_Amount || 0), paymentDate);
+        state.db.occasionExpenses[idx] = rec;
+      }
     } else {
       state.db.occasionExpenses.push(rec);
+      recordOccasionPayment(rec, paid, paymentDate);
     }
     closeModal();
     persistAndRender(`${expId ? "Update" : "Add"} expense: ${name}`, "occasions");
@@ -129,8 +187,10 @@ function openExecuteExpenseModal(expId, mode) {
     const rem = Math.max(0, Number(exp.Planned_Amount) - Number(exp.Paid_Amount));
 
     if (mode === "full") {
+      const additionalPayment = Math.max(0, Number(exp.Planned_Amount) - Number(exp.Paid_Amount));
       exp.Paid_Amount = Math.max(Number(exp.Planned_Amount), Number(exp.Paid_Amount));
       exp.Status = "Completed";
+      recordOccasionPayment(exp, additionalPayment, toLocalDateTimeValue(new Date()));
       persistAndRender(`Complete expense: ${exp.Item_Name}`, "occasions");
       return;
     }
@@ -141,7 +201,11 @@ function openExecuteExpenseModal(expId, mode) {
       </p>
       <div class="field">
         <label>Payment Amount</label>
-        <input type="number" id="fPartAmt" value="${rem}" />
+        <input type="number" id="fPartAmt" min="0.01" max="${rem}" step="0.01" value="${rem}" />
+      </div>
+      <div class="field">
+        <label>Payment Date & Time</label>
+        <input type="datetime-local" id="fPartDate" value="${toLocalDateTimeValue(new Date())}" />
       </div>
       <div class="field">
         <label>Notes</label>
@@ -154,11 +218,17 @@ function openExecuteExpenseModal(expId, mode) {
 function applyPartialExpense(expId) {
     const exp = state.db.occasionExpenses.find(e => e.Expense_ID === expId);
     const addAmt = Number(document.getElementById("fPartAmt").value);
-    if (!exp || addAmt <= 0) return alert("Enter a valid payment amount.");
+    const paymentDate = document.getElementById("fPartDate").value;
+    if (!exp || !Number.isFinite(addAmt) || addAmt <= 0 ||
+        addAmt > Math.max(0, Number(exp.Planned_Amount) - Number(exp.Paid_Amount)) ||
+        !paymentDate || Number.isNaN(new Date(paymentDate).getTime())) {
+      return alert("Enter a valid payment amount, no greater than the remaining planned amount, and a valid payment date.");
+    }
 
     exp.Paid_Amount = Number(exp.Paid_Amount) + addAmt;
     exp.Status = exp.Paid_Amount >= Number(exp.Planned_Amount) ? "Completed" : "Partial";
     exp.Notes = document.getElementById("fPartNote").value.trim();
+    recordOccasionPayment(exp, addAmt, paymentDate, exp.Notes);
     closeModal();
     persistAndRender(`Partial payment on ${exp.Item_Name}`, "occasions");
   }
@@ -166,6 +236,7 @@ function applyPartialExpense(expId) {
 function deleteOccExpense(expId) {
     if (!confirm("Delete this expense item?")) return;
     state.db.occasionExpenses = state.db.occasionExpenses.filter(e => e.Expense_ID !== expId);
+    state.db.occasionPayments = state.db.occasionPayments.filter(payment => payment.Expense_ID !== expId);
     persistAndRender(`Delete expense ${expId}`, "occasions");
   }
 
@@ -218,7 +289,7 @@ function renderOccasionsView() {
                     const bCls = e.Status === "Completed" ? "b-green" : e.Status === "Partial" ? "b-yellow" : "b-teal";
                     return `
                       <tr>
-                        <td><strong>${esc(e.Item_Name)}</strong><br><small style="color:var(--slate-500)">${esc(e.Notes)}</small></td>
+                        <td><strong>${esc(e.Item_Name)}</strong><br><small style="color:var(--slate-500)">Due ${esc(e.Due_Date || occ.Event_Date)} - ${esc(e.Notes)}</small></td>
                         <td>${fmt(e.Planned_Amount)}</td>
                         <td><strong>${fmt(e.Paid_Amount)}</strong></td>
                         <td><span class="badge ${bCls}">${esc(e.Status)}</span></td>
